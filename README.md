@@ -9,7 +9,6 @@ A 100% client-side, interactive skill tree planner for the Roblox game **Entry P
 ## Features
 
 * **Smart BFS Pathfinding:** Click any perk anywhere on the tree to automatically find and unlock the shortest path from your current build. Click an unlocked perk again to refund it (with automatic dependency/orphan checks).
-* **Full Rule Enforcement & Sandbox Mode:** Enforces Level 75 (`74 pts`) / Level 100 Legends (`99 pts`) caps, 2-base-class hybrid limits, and Weapon Mastery caps—plus an **"I don't care" (`:3`)** sandbox toggle in Settings to bypass all restrictions.
 * **Compact JSON Build Sharing:** Exports and imports builds using range-compressed JSON codes (e.g., `[[124, 141]]`) for easy sharing across Discord and forums.
 * **Live Multi-Term Filtering:** Search comma-separated perk names (e.g., `speedhack, out of sight`) or toggle category filters (`Weapon`, `Class`, `Unique`) to highlight matching nodes across the map.
 * **Detailed Build Statistics:** Automatically calculates your hybrid class title, current level, spent points, unlocked Major Perks/Masteries, and stacked minor perk bonuses.
