@@ -7,9 +7,16 @@ A 100% client-side, interactive skill tree planner for the Roblox game **Entry P
 ---
 
 ## Demo
-https://github.com/user-attachments/assets/426c0633-4978-442f-ad4d-e2dbce4081bf
+| Auto-Noding & Build Statistics | JSON Import & Export |
+| :---: | :---: |
+| <img width="420" alt="buildimportandstatisticsdemo" src="https://github.com" /> | <img width="420" alt="buildimportdemo" src="https://github.com" /> |
 
---
+| Build Settings & Sandbox Mode | Multi-Term Filtering |
+| :---: | :---: |
+| <img width="420" alt="buildsettingsdemo" src="https://github.com" /> | <img width="420" alt="buildfilterdemo" src="https://github.com" /> |
+
+
+---
 
 ## Features
 
