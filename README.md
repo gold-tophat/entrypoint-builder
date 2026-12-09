@@ -29,6 +29,12 @@ A 100% client-side, interactive skill tree planner for the Roblox game **Entry P
 
 ---
 
+## Planned Features
+# **Website:** A website so you don't have to open up Roblox Studio, this will also include mobile support.
+# **Freelancer's Cut Support:** Support for the newer engine of Entry Point that Cishshato is developing is soon.
+
+---
+
 ## Getting Started
 
 1. Download the latest `.rbxl` file from the repository (or **Releases**).
