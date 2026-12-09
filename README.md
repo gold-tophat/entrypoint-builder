@@ -1,2 +1,52 @@
-# entrypoint-builder
-Software packed into a .rbxl built for planning builds for the Roblox game Entry Point
+# Entry Point Builder
+
+A 100% client-side, interactive skill tree planner for the Roblox game **Entry Point**, packed into an open-source `.rbxl` place file.
+
+> **Version 0.5** — Supports the **Entry Point Legacy** skill tree (*Freelancer's Cut* support is not included yet).
+
+---
+
+## Features
+
+* **Smart BFS Pathfinding:** Click any perk anywhere on the tree to automatically find and unlock the shortest path from your current build. Click an unlocked perk again to refund it (with automatic dependency/orphan checks).
+* **Full Rule Enforcement & Sandbox Mode:** Enforces Level 75 (`74 pts`) / Level 100 Legends (`99 pts`) caps, 2-base-class hybrid limits, and Weapon Mastery caps—plus an **"I don't care" (`:3`)** sandbox toggle in Settings to bypass all restrictions.
+* **Compact JSON Build Sharing:** Exports and imports builds using range-compressed JSON codes (e.g., `[[124, 141]]`) for easy sharing across Discord and forums.
+* **Live Multi-Term Filtering:** Search comma-separated perk names (e.g., `speedhack, out of sight`) or toggle category filters (`Weapon`, `Class`, `Unique`) to highlight matching nodes across the map.
+* **Detailed Build Statistics:** Automatically calculates your hybrid class title, current level, spent points, unlocked Major Perks/Masteries, and stacked minor perk bonuses.
+* **Edge-Aware Tooltips & Cinematic Mode:** Hover any node to view perk descriptions and affected weapons, or press `F2` to hide the HUD for clean screenshots.
+
+---
+
+## Getting Started
+
+1. Download the latest `.rbxl` file from the repository (or **Releases**).
+2. Open the `.rbxl` file in **Roblox Studio**.
+3. Press **Play** in the top-left corner (blue triangle) and start building.
+
+*(Everything runs 100% client-side—no server setup, API keys, or external plugins required.)*
+
+---
+
+## Controls
+
+| Input | Action |
+| :--- | :--- |
+| **Left Click (Node)** | Auto-path & unlock perk / Refund unlocked perk |
+| **Click + Drag** / **`WASD`** / **Arrow Keys** | Pan across the skill tree canvas |
+| **Scroll Wheel** / **`+`** / **`-`** | Zoom in and out (centered on cursor) |
+| **`R`** | Reset canvas zoom and position |
+| **`F2`** | Toggle Cinematic Mode (hide/show HUD) |
+
+---
+
+## Credits & Disclaimer
+
+* **Developed by:** `@gold.tophat` / `@eui_c` (Discord / Roblox) — solo project, free and open-source forever.
+* **Inspiration:** Inspired by [Deepwoken Builder](https://deepwoken.co).
+* **Disclaimer:** Not affiliated with Cishshato. *Entry Point* perk icons, names, and descriptions belong to Cishshato.
+
+---
+
+## License
+
+Original code and UI framework are licensed under the **GNU General Public License v3.0 or later (`GPL-3.0-or-later`)** — see the [LICENSE](LICENSE) file for details.
