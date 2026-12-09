@@ -6,6 +6,11 @@ A 100% client-side, interactive skill tree planner for the Roblox game **Entry P
 
 ---
 
+## Demo
+https://github.com/user-attachments/assets/426c0633-4978-442f-ad4d-e2dbce4081bf
+
+--
+
 ## Features
 
 * **Auto-Noding:** Click any perk anywhere on the tree to automatically find and unlock the shortest path (via BFS) from your current build. Click an unlocked perk again to refund it (with automatic dependency/orphan checks).
@@ -49,3 +54,4 @@ A 100% client-side, interactive skill tree planner for the Roblox game **Entry P
 ## License
 
 Original code and UI framework are licensed under the **GNU General Public License v3.0 or later (`GPL-3.0-or-later`)** - see the [LICENSE](LICENSE) file for details.
+
