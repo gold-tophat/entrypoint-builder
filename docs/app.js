@@ -10,6 +10,9 @@ const ttDesc = document.getElementById("tt-desc");
 const ttAffects = document.getElementById("tt-affects");
 const ttCantTake = document.getElementById("tt-canttake");
 const ttNoPerk = document.getElementById("tt-noperk");
+const modalEl = document.getElementById("modal");
+const modalTitle = document.getElementById("modal-title");
+const modalBody = document.getElementById("modal-body");
 
 const STAGE_W = 1200;
 const STAGE_H = 1200;
@@ -351,6 +354,99 @@ function refreshVisuals(note = "") {
     : `${stats.classTitle} | ${ptsText}`;
 }
 
+function respecBuild() {
+  state.selected = state.rootId ? new Set([state.rootId]) : new Set();
+  refreshVisuals();
+}
+
+function openSettingsModal() {
+  modalTitle.textContent = "Settings";
+  modalBody.innerHTML = "";
+
+  const legendsBtn = document.createElement("button");
+  legendsBtn.type = "button";
+  legendsBtn.className = "hud-btn";
+  const syncLegends = () => {
+    legendsBtn.textContent = `Legends Gamepass: ${state.legends ? "Yes" : "No"}`;
+  };
+  syncLegends();
+
+  let armed = false;
+  legendsBtn.addEventListener("click", () => {
+    const stats = getBuildStats();
+    const needsWarn = state.legends && !state.cares && stats.points > 74;
+    if (!needsWarn || armed) {
+      armed = false;
+      state.legends = !state.legends;
+      if (!state.cares && getBuildStats().points > maxPoints()) respecBuild();
+      syncLegends();
+      refreshVisuals();
+    } else {
+      armed = true;
+      legendsBtn.textContent = "Clears build over 74 pts — click again";
+      setTimeout(() => {
+        if (armed) {
+          armed = false;
+          syncLegends();
+        }
+      }, 2500);
+    }
+  });
+
+  const caresBtn = document.createElement("button");
+  caresBtn.type = "button";
+  caresBtn.className = "hud-btn";
+  const syncCares = () => {
+    caresBtn.textContent = state.cares ? "I don't care" : "I care";
+  };
+  syncCares();
+  caresBtn.addEventListener("click", () => {
+    state.cares = !state.cares;
+    syncCares();
+    refreshVisuals();
+  });
+
+  modalBody.append(legendsBtn, caresBtn);
+  modalEl.hidden = false;
+}
+
+function openBuildModal() {
+  modalTitle.textContent = "Build Code";
+  modalBody.innerHTML = "";
+
+  const box = document.createElement("textarea");
+  box.placeholder = "Paste JSON build code here...";
+  const msg = document.createElement("div");
+  msg.id = "modal-msg";
+
+  const expBtn = document.createElement("button");
+  expBtn.type = "button";
+  expBtn.className = "hud-btn";
+  expBtn.textContent = "Export";
+  expBtn.addEventListener("click", () => {
+    box.value = exportBuild();
+    box.focus();
+    box.select();
+    msg.textContent = "";
+  });
+
+  const impBtn = document.createElement("button");
+  impBtn.type = "button";
+  impBtn.className = "hud-btn";
+  impBtn.textContent = "Import";
+  impBtn.addEventListener("click", () => {
+    try {
+      importBuild(box.value);
+      modalEl.hidden = true;
+    } catch (err) {
+      msg.textContent = err.message;
+    }
+  });
+
+  modalBody.append(box, expBtn, impBtn, msg);
+  modalEl.hidden = false;
+}
+
 function onNodeClick(id) {
   const node = state.nodes[id];
   if (!node) return;
@@ -522,6 +618,17 @@ viewport.addEventListener(
   },
   { passive: false }
 );
+
+document.getElementById("modal-close").addEventListener("click", () => {
+  modalEl.hidden = true;
+});
+modalEl.addEventListener("click", (e) => {
+  if (e.target === modalEl) modalEl.hidden = true;
+});
+
+document.getElementById("btn-settings").addEventListener("click", openSettingsModal);
+document.getElementById("btn-build").addEventListener("click", openBuildModal);
+document.getElementById("btn-respec").addEventListener("click", respecBuild);
 
 window.addEventListener("keydown", (e) => {
   if (e.target.matches("input, textarea")) return;
