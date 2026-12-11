@@ -19,6 +19,16 @@ const CLASS_MAP = {
   "Hacker+Engineer": "Technician",
 };
 
+const COLOR = {
+  unlocked: "rgb(255, 255, 255)",
+  available: "rgb(175, 175, 202)",
+  locked: "rgb(134, 134, 134)",
+  filterMatch: "rgb(16, 106, 191)",
+  filterDim: "rgb(163, 162, 165)",
+  edgeActive: "rgb(135, 135, 135)",
+  edgeInactive: "rgb(92, 73, 97)",
+};
+
 const state = {
   nodes: {},
   edges: [],
@@ -250,20 +260,22 @@ function refreshVisuals(note = "") {
     const isSel = state.selected.has(id);
     const isAvail =
       available.has(id) || (!state.rootId && node.nodeType === "class");
-
-    btn.style.outline = isSel
-      ? "2px solid #eb695f"
-      : isAvail
-      ? "2px solid #ffffff"
-      : "none";
-    btn.style.opacity = isSel || isAvail ? "1" : "0.62";
+  
+    btn.style.filter = "none";
+    btn.style.outline = "none";
+    btn.style.opacity = "1";
+    btn.style.setProperty(
+      "--tint",
+      isSel ? COLOR.unlocked : isAvail ? COLOR.available : COLOR.locked
+    );
   }
 
   for (const edge of edgeLines) {
-    if (!edge.el) continue;
+    const lineEl = edge.el || edge.line;
+    if (!lineEl) continue;
     const active = state.selected.has(edge.a) && state.selected.has(edge.b);
-    edge.el.style.stroke = active ? "#eb695f" : "#878787";
-    edge.el.style.strokeWidth = active ? "3.2" : "2.2";
+    lineEl.style.stroke = active ? COLOR.edgeActive : COLOR.edgeInactive;
+    lineEl.style.strokeWidth = active ? "3.2" : "2.2";
   }
 
   const stats = getBuildStats();
