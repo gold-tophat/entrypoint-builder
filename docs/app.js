@@ -1,1 +1,479 @@
+const viewport = document.getElementById("viewport");
+const stage = document.getElementById("stage");
+const edgesSvg = document.getElementById("edges");
+const nodesEl = document.getElementById("nodes");
+const statusEl = document.getElementById("status");
+const resetBtn = document.getElementById("reset-view");
+
+const STAGE_W = 1600;
+const STAGE_H = 900;
+const MIN_SCALE = 0.35;
+const MAX_SCALE = 3.5;
+
+const CLASS_MAP = {
+  "Thief+Engineer": "Breacher",
+  "Mercenary+Engineer": "Juggernaut",
+  "Thief+Hacker": "Infiltrator",
+  "Mercenary+Hacker": "Specialist",
+  "Mercenary+Thief": "Commando",
+  "Hacker+Engineer": "Technician",
+};
+
+const state = {
+  nodes: {},
+  edges: [],
+  perks: {},
+  adj: {},
+  startClass: "",
+  rootId: null,
+  legends: false,
+  cares: false,
+  selected: new Set(),
+  cam: { x: 0, y: 0, scale: 1 },
+};
+
+const nodeButtons = new Map();
+const edgeLines = [];
+
+const iconUrl = (perkName) =>
+  `./assets/icons/${encodeURIComponent(perkName)}.png`;
+
+const maxPoints = () => (state.legends ? 99 : 74);
+
+function applyCamera() {
+  stage.style.transform = `translate(${state.cam.x}px, ${state.cam.y}px) scale(${state.cam.scale})`;
+}
+
+function fitCamera() {
+  const vw = viewport.clientWidth;
+  const vh = viewport.clientHeight;
+  const scale = Math.min(vw / STAGE_W, vh / STAGE_H) * 0.94;
+  state.cam.scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale));
+  state.cam.x = (vw - STAGE_W * state.cam.scale) / 2;
+  state.cam.y = (vh - STAGE_H * state.cam.scale) / 2;
+  applyCamera();
+}
+
+function zoomAt(clientX, clientY, factor) {
+  const rect = viewport.getBoundingClientRect();
+  const px = clientX - rect.left;
+  const py = clientY - rect.top;
+
+  const nextScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, state.cam.scale * factor));
+  const ratio = nextScale / state.cam.scale;
+
+  state.cam.x = px - (px - state.cam.x) * ratio;
+  state.cam.y = py - (py - state.cam.y) * ratio;
+  state.cam.scale = nextScale;
+  applyCamera();
+}
+function innerClassName(node) {
+  const entry = state.perks?.class?.[node.perk];
+  return entry?.inner || node.perk;
+}
+
+function findRootByInner(inner) {
+  for (const [id, node] of Object.entries(state.nodes)) {
+    if (node.nodeType === "class" && innerClassName(node) === inner) return id;
+  }
+  return null;
+}
+
+function getBuildStats() {
+  let points = 0;
+  let weapons = 0;
+  let hasCombatMastery = false;
+  const classes = [];
+
+  for (const id of state.selected) {
+    const node = state.nodes[id];
+    if (!node) continue;
+    if (id !== state.rootId) points += 1;
+    if (node.category === "mastery" || node.category === "weapon") weapons += 1;
+    if (node.perk === "Combat Mastery") hasCombatMastery = true;
+    if (node.nodeType === "class") classes.push(innerClassName(node));
+  }
+
+  let classTitle = "Click a starting class";
+  if (classes.length === 1) {
+    classTitle = classes[0];
+  } else if (classes.length >= 2) {
+    const [a, b] = classes;
+    classTitle = CLASS_MAP[`${a}+${b}`] || CLASS_MAP[`${b}+${a}`] || `${a} / ${b}`;
+  }
+
+  return {
+    points,
+    weapons,
+    maxWeapons: hasCombatMastery ? 2 : 1,
+    classCount: classes.length,
+    classTitle,
+  };
+}
+
+function findShortestPath(targetId) {
+  if (!state.rootId) return null;
+
+  const queue = [...state.selected];
+  const visited = new Set(state.selected);
+  const parent = new Map();
+
+  for (let head = 0; head < queue.length; head++) {
+    const curr = queue[head];
+    if (curr === targetId) {
+      const path = [];
+      let step = targetId;
+      while (step && !state.selected.has(step)) {
+        path.unshift(step);
+        step = parent.get(step);
+      }
+      return path;
+    }
+
+    for (const nxt of state.adj[curr] || []) {
+      if (!visited.has(nxt)) {
+        visited.add(nxt);
+        parent.set(nxt, curr);
+        queue.push(nxt);
+      }
+    }
+  }
+
+  return null;
+}
+
+function canRemoveNode(removeId) {
+  if (removeId === state.rootId) return false;
+
+  const remaining = state.selected.size - 1;
+  const visited = new Set([state.rootId]);
+  const queue = [state.rootId];
+  let reached = 1;
+
+  for (let head = 0; head < queue.length; head++) {
+    const curr = queue[head];
+    for (const nxt of state.adj[curr] || []) {
+      if (nxt !== removeId && state.selected.has(nxt) && !visited.has(nxt)) {
+        visited.add(nxt);
+        reached += 1;
+        queue.push(nxt);
+      }
+    }
+  }
+
+  return reached === remaining;
+}
+function compressRanges(selectedSet) {
+  const nums = [];
+  for (const id of selectedSet) {
+    const m = /^node_(\d+)$/.exec(id);
+    if (m) nums.push(Number(m[1]));
+  }
+  nums.sort((a, b) => a - b);
+
+  const ranges = [];
+  for (let i = 0; i < nums.length; i++) {
+    const start = nums[i];
+    let end = start;
+    while (i + 1 < nums.length && nums[i + 1] === end + 1) {
+      i += 1;
+      end = nums[i];
+    }
+    ranges.push(start === end ? [start] : [start, end]);
+  }
+  return ranges;
+}
+
+function expandRanges(sel = []) {
+  const out = new Set();
+  for (const item of sel) {
+    if (Array.isArray(item)) {
+      const a = Number(item[0]);
+      const b = item.length > 1 ? Number(item[1]) : a;
+      if (!Number.isNaN(a) && !Number.isNaN(b)) {
+        for (let n = Math.min(a, b); n <= Math.max(a, b); n++) {
+          out.add(`node_${n}`);
+        }
+      }
+    } else if (typeof item === "number") {
+      out.add(`node_${item}`);
+    }
+  }
+  return out;
+}
+
+function exportBuild() {
+  return JSON.stringify({
+    ver: 1,
+    mode: "legacy",
+    startClass: state.startClass,
+    legends: state.legends,
+    cares: state.cares,
+    sel: compressRanges(state.selected),
+  });
+}
+
+function importBuild(raw) {
+  const data = JSON.parse(raw);
+  const rootId = findRootByInner(data.startClass);
+  if (!rootId) throw new Error(`Unknown startClass: ${data.startClass}`);
+
+  const nextSelected = new Set([rootId]);
+  for (const id of expandRanges(data.sel)) {
+    if (state.nodes[id]) nextSelected.add(id);
+  }
+
+  const spent = nextSelected.size - 1;
+  const cap = data.legends ? 99 : 74;
+  if (!data.cares && spent > cap) {
+    throw new Error(`Build exceeds cap (${spent}/${cap} pts)`);
+  }
+
+  state.legends = Boolean(data.legends);
+  state.cares = Boolean(data.cares);
+  state.startClass = data.startClass;
+  state.rootId = rootId;
+  state.selected = nextSelected;
+  refreshVisuals();
+}
+
+function refreshVisuals(note = "") {
+  const available = new Set();
+  for (const id of state.selected) {
+    for (const nxt of state.adj[id] || []) {
+      if (!state.selected.has(nxt)) available.add(nxt);
+    }
+  }
+
+  for (const [id, btn] of nodeButtons) {
+    const node = state.nodes[id];
+    const isSel = state.selected.has(id);
+    const isAvail =
+      available.has(id) || (!state.rootId && node.nodeType === "class");
+
+    btn.style.outline = isSel
+      ? "2px solid #eb695f"
+      : isAvail
+      ? "2px solid #ffffff"
+      : "none";
+    btn.style.opacity = isSel || isAvail ? "1" : "0.62";
+  }
+
+  for (const edge of edgeLines) {
+    const active = state.selected.has(edge.a) && state.selected.has(edge.b);
+    edge.el.style.stroke = active ? "#eb695f" : "#878787";
+    edge.el.style.strokeWidth = active ? "3.2" : "2.2";
+  }
+
+  const stats = getBuildStats();
+  const ptsText = state.cares
+    ? `${stats.points} pts (:3)`
+    : `${stats.points}/${maxPoints()} pts`;
+  statusEl.textContent = note
+    ? `${stats.classTitle} | ${ptsText} — ${note}`
+    : `${stats.classTitle} | ${ptsText}`;
+}
+
+function onNodeClick(id) {
+  const node = state.nodes[id];
+  if (!node) return;
+
+  if (!state.rootId) {
+    if (node.nodeType !== "class") {
+      refreshVisuals("Pick a starting class first");
+      return;
+    }
+    state.rootId = id;
+    state.startClass = innerClassName(node);
+    state.selected.add(id);
+    refreshVisuals();
+    return;
+  }
+
+  if (state.selected.has(id)) {
+    if (!state.cares && !canRemoveNode(id)) {
+      refreshVisuals("Required by another perk");
+      return;
+    }
+    if (id === state.rootId) {
+      state.rootId = null;
+      state.startClass = "";
+    }
+    state.selected.delete(id);
+    refreshVisuals();
+    return;
+  }
+
+  const path = findShortestPath(id);
+  if (!path) return;
+
+  const stats = getBuildStats();
+  if (!state.cares && stats.points + path.length > maxPoints()) {
+    refreshVisuals(`Need ${path.length} pts (${maxPoints() - stats.points} left)`);
+    return;
+  }
+
+  let newWeapons = 0;
+  let newClasses = 0;
+  for (const stepId of path) {
+    const step = state.nodes[stepId];
+    if (!step) continue;
+    if (step.category === "mastery" || step.category === "weapon") newWeapons += 1;
+    if (step.nodeType === "class") newClasses += 1;
+  }
+
+  if (!state.cares && stats.classCount + newClasses > 2) {
+    refreshVisuals(`${stats.classTitle}s cannot take this perk`);
+    return;
+  }
+  if (!state.cares && stats.weapons + newWeapons > stats.maxWeapons) {
+    refreshVisuals("Weapon Mastery limit reached");
+    return;
+  }
+
+  for (const stepId of path) state.selected.add(stepId);
+  refreshVisuals();
+}
+function renderTree() {
+  const ns = "http://w3.org";
+  edgesSvg.innerHTML = "";
+  nodesEl.innerHTML = "";
+  nodeButtons.clear();
+  edgeLines.length = 0;
+
+  for (const [a, b] of state.edges) {
+    const na = state.nodes[a];
+    const nb = state.nodes[b];
+    if (!na || !nb) continue;
+
+    const line = document.createElementNS(ns, "line");
+    line.setAttribute("x1", String(na.x * 1000));
+    line.setAttribute("y1", String(na.y * 1000));
+    line.setAttribute("x2", String(nb.x * 1000));
+    line.setAttribute("y2", String(nb.y * 1000));
+    edgesSvg.appendChild(line);
+    edgeLines.push({ a, b, el: line });
+  }
+
+  for (const [id, node] of Object.entries(state.nodes)) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "node";
+    btn.title = node.perk || id;
+    btn.style.left = `${node.x * 100}%`;
+    btn.style.top = `${node.y * 100}%`;
+    btn.style.width = `${node.w * 100}%`;
+    btn.style.height = `${node.h * 100}%`;
+
+    if (node.perk) {
+      const img = document.createElement("img");
+      img.src = iconUrl(node.perk);
+      img.alt = node.perk;
+      img.draggable = false;
+      btn.appendChild(img);
+    }
+
+    btn.addEventListener("click", () => onNodeClick(id));
+    nodesEl.appendChild(btn);
+    nodeButtons.set(id, btn);
+  }
+}
+
+const pointers = new Map();
+let lastPinchDist = null;
+
+viewport.addEventListener("pointerdown", (e) => {
+  if (e.target.closest(".node")) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  viewport.classList.add("dragging");
+  viewport.setPointerCapture(e.pointerId);
+});
+
+viewport.addEventListener("pointermove", (e) => {
+  if (!pointers.has(e.pointerId)) return;
+  const prev = pointers.get(e.pointerId);
+  const dx = e.clientX - prev.x;
+  const dy = e.clientY - prev.y;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+  if (pointers.size === 1) {
+    state.cam.x += dx;
+    state.cam.y += dy;
+    applyCamera();
+  } else if (pointers.size === 2) {
+    const [p1, p2] = [...pointers.values()];
+    const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+    if (lastPinchDist) {
+      zoomAt((p1.x + p2.x) / 2, (p1.y + p2.y) / 2, dist / lastPinchDist);
+    }
+    lastPinchDist = dist;
+  }
+});
+
+function endPointer(e) {
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) lastPinchDist = null;
+  if (pointers.size === 0) viewport.classList.remove("dragging");
+}
+
+viewport.addEventListener("pointerup", endPointer);
+viewport.addEventListener("pointercancel", endPointer);
+
+viewport.addEventListener(
+  "wheel",
+  (e) => {
+    e.preventDefault();
+    zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.12 : 1 / 1.12);
+  },
+  { passive: false }
+);
+
+window.addEventListener("keydown", (e) => {
+  if (e.target.matches("input, textarea")) return;
+  const k = e.key.toLowerCase();
+  const step = 45;
+  if (k === "r") fitCamera();
+  if (k === "w" || e.key === "ArrowUp") { state.cam.y += step; applyCamera(); }
+  if (k === "s" || e.key === "ArrowDown") { state.cam.y -= step; applyCamera(); }
+  if (k === "a" || e.key === "ArrowLeft") { state.cam.x += step; applyCamera(); }
+  if (k === "d" || e.key === "ArrowRight") { state.cam.x -= step; applyCamera(); }
+  if (e.key === "+" || e.key === "=") zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1.15);
+  if (e.key === "-") zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1 / 1.15);
+});
+
+resetBtn.addEventListener("click", fitCamera);
+
+window.epBuilder = { exportBuild, importBuild, state, refreshVisuals };
+
+async function init() {
+  const [treeRes, perksRes] = await Promise.all([
+    fetch("./data/legacy-tree.json"),
+    fetch("./data/legacy-perks.json"),
+  ]);
+
+  if (!treeRes.ok) throw new Error(`legacy-tree.json HTTP ${treeRes.status}`);
+  const tree = await treeRes.json();
+
+  state.nodes = tree.nodes || {};
+  state.edges = tree.edges || [];
+  state.perks = perksRes.ok ? await perksRes.json() : {};
+
+  state.adj = {};
+  for (const id of Object.keys(state.nodes)) state.adj[id] = [];
+  for (const [a, b] of state.edges) {
+    if (state.adj[a] && state.adj[b]) {
+      state.adj[a].push(b);
+      state.adj[b].push(a);
+    }
+  }
+
+  renderTree();
+  fitCamera();
+  refreshVisuals();
+}
+
+init().catch((err) => {
+  console.error(err);
+  statusEl.textContent = err.message;
+});
 
