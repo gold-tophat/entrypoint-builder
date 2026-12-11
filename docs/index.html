@@ -13,12 +13,10 @@
       <div id="nodes"></div>
     </div>
   </main>
-
 <div id="hud">
     <span id="status">Loading tree...</span>
     <button id="reset-view" type="button">Reset (R)</button>
   </div>
-
  <nav id="bottom-hud">
     <div class="hud-corner hud-left">
       <div class="hud-hints">
@@ -37,7 +35,6 @@
         </div>
       </div>
     </div>
-
     <div class="hud-corner hud-right">
       <div id="points-readout"></div>
       <div class="hud-stack hud-stack-sm">
@@ -46,7 +43,15 @@
       </div>
     </div>
   </nav>
-
+    <aside id="filter-pop" hidden>
+    <input id="filter-input" type="text" placeholder="speedhack, out of sight" />
+    <div id="filter-cats">
+      <button class="hud-btn filter-cat" data-cat="weapon" type="button">Weapon</button>
+      <button class="hud-btn filter-cat" data-cat="class" type="button">Class</button>
+      <button class="hud-btn filter-cat" data-cat="unique" type="button">Unique</button>
+      <button id="filter-clear" class="hud-btn" type="button">Clear</button>
+    </div>
+  </aside>
   <section id="modal" hidden>
     <div id="modal-card">
       <div id="modal-head">
@@ -56,7 +61,6 @@
       <div id="modal-body"></div>
     </div>
   </section>
-
     <aside id="tooltip" hidden>
     <div id="tt-name"></div>
     <div id="tt-desc"></div>
@@ -64,8 +68,6 @@
     <div id="tt-canttake"></div>
     <div id="tt-noperk"></div>
   </aside>
-
-
   <script type="module" src="./app.js"></script>
 </body>
 </html>
