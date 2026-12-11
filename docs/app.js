@@ -34,10 +34,13 @@ const STAGE_H = 1200;
 const MIN_SCALE = 0.35;
 const MAX_SCALE = 3.5;
 
-const HOLD_CINEMATIC_MS = 5000;
-const HOLD_MOVE_TOLERANCE = 16;
-let holdTimer = null;
-let holdOrigin = null;
+const QUAD_TAP_MS = 650;
+const TAP_DRIFT_PX = 18;
+
+let tapCount = 0;
+let lastTapAt = 0;
+let touchDownOrigin = null;
+let touchDragged = false;
 
 const MINOR_TEMPLATES = {
   "Masquerade": (v1) => `+${v1}% disguise effectiveness`,
@@ -662,14 +665,6 @@ function openSettingsModal() {
   modalEl.hidden = false;
 }
 
-function cancelHoldCinematic() {
-  if (holdTimer) {
-    clearTimeout(holdTimer);
-    holdTimer = null;
-  }
-  holdOrigin = null;
-}
-
 function openBuildModal() {
   modalTitle.textContent = "Build Code";
   modalBody.innerHTML = "";
@@ -867,6 +862,29 @@ function renderTree() {
   }
 }
 
+function endPointer(e) {
+  const wasTouch = e.pointerType === "touch";
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) lastPinchDist = null;
+  if (pointers.size === 0) viewport.classList.remove("dragging");
+
+  if (!wasTouch || touchDragged || !touchDownOrigin) {
+    touchDownOrigin = null;
+    return;
+  }
+
+  touchDownOrigin = null;
+  const now = performance.now();
+  tapCount = now - lastTapAt <= QUAD_TAP_MS ? tapCount + 1 : 1;
+  lastTapAt = now;
+
+  if (tapCount >= 4) {
+    tapCount = 0;
+    lastTapAt = 0;
+    toggleCinematicMode();
+  }
+}
+
 const pointers = new Map();
 let lastPinchDist = null;
 
@@ -875,7 +893,16 @@ viewport.addEventListener("pointerdown", (e) => {
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   viewport.classList.add("dragging");
   viewport.setPointerCapture(e.pointerId);
-  clearTouchInspect()
+  clearTouchInspect();
+
+  if (e.pointerType === "touch" && pointers.size === 1) {
+    touchDownOrigin = { x: e.clientX, y: e.clientY };
+    touchDragged = false;
+  } else {
+    touchDownOrigin = null;
+    touchDragged = true;
+    tapCount = 0;
+  }
 });
 
 viewport.addEventListener("pointermove", (e) => {
@@ -886,12 +913,13 @@ viewport.addEventListener("pointermove", (e) => {
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
   if (pointers.size !== 1) {
-    cancelHoldCinematic();
+    touchDragged = true;
+    tapCount = 0;
   } else if (
-    holdOrigin &&
-    Math.hypot(e.clientX - holdOrigin.x, e.clientY - holdOrigin.y) > HOLD_MOVE_TOLERANCE
+    touchDownOrigin &&
+    Math.hypot(e.clientX - touchDownOrigin.x, e.clientY - touchDownOrigin.y) > TAP_DRIFT_PX
   ) {
-    cancelHoldCinematic();
+    touchDragged = true;
   }
 
   if (pointers.size === 1) {
@@ -907,12 +935,6 @@ viewport.addEventListener("pointermove", (e) => {
     lastPinchDist = dist;
   }
 });
-
-function endPointer(e) {
-  pointers.delete(e.pointerId);
-  if (pointers.size < 2) lastPinchDist = null;
-  if (pointers.size === 0) viewport.classList.remove("dragging");
-}
 
 function buildStatisticsText() {
   if (!state.rootId) return "No starting class selected.";
