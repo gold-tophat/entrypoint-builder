@@ -339,6 +339,7 @@ button, input, textarea {
   pointer-events: none;
 }
 
+/* yeah bro we totally love phone users */
 @media (max-width: 640px) {
   #bottom-hud {
     left: 8px;
@@ -395,7 +396,7 @@ button, input, textarea {
   }
 }
 
-
+/* yeah bro we totally love phone users */
 @media (max-height: 520px) {
   #bottom-hud {
     left: 8px;
