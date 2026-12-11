@@ -21,8 +21,11 @@ html, body {
   overflow: hidden;
   cursor: grab;
   touch-action: none;
-  background: #a7a7a7 url("./assets/Background.png") center / cover no-repeat;
+  background:
+    linear-gradient(rgba(14, 15, 20, 0.78), rgba(14, 15, 20, 0.78)),
+    url("./assets/Background.png") center / cover no-repeat;
 }
+
 
 #viewport.dragging {
   cursor: grabbing;
