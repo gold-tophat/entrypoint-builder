@@ -1,4 +1,4 @@
-# Entry Point Builder
+# EntryPoint Builder
 
 A 100% client-side, interactive skill tree planner for the Roblox game **Entry Point**, packed into an open-source `.rbxl` place file.
 
