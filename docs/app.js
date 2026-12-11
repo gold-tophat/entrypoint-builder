@@ -743,7 +743,7 @@ function openBuildModal() {
     }
     const url = `${SHARE_ORIGIN}?code=${encodeShareCode(exportBuild())}`;
     box.value = url;
-    try {
+   try {
       await navigator.clipboard.writeText(url);
       msg.textContent = "Link copied.";
     } catch {
@@ -751,6 +751,7 @@ function openBuildModal() {
       box.select();
       msg.textContent = "Copy the link above.";
     }
+  });
 
   modalBody.append(box, expBtn, impBtn, linkBtn, msg);
   modalEl.hidden = false;
