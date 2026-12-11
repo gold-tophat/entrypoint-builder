@@ -26,7 +26,8 @@ A 100% client-side, interactive skill tree planner for the Roblox game **Entry P
 * **Filtering:** Search comma-separated perk names (e.g., `speedhack, out of sight`) or toggle category filters (`Weapon`, `Class`, `Unique`) to highlight matching nodes across the tree.
 * **Detailed Build Statistics:** Automatically calculates your hybrid class title, current level, spent points, unlocked Major Perks/Masteries, and stacked minor perk bonuses.
 * **Accurate Tooltips & Cinematic Mode:** Hover any node to view perk descriptions and affected weapons, or press `F2` to hide the HUD for clean screenshots.
-* **Website:** A website so you don't have to open up Roblox Studio, this will also include mobile support.
+* **Website:** A website so you don't have to open up Roblox Studio, this includes mobile support.
+  * **Autosaving:** Local autosaving is included, incase you refresh the page on accident.
 
 ---
 
