@@ -355,6 +355,14 @@ function refreshVisuals(note = "") {
   statusEl.textContent = note
     ? `${stats.classTitle} | ${ptsText} — ${note}`
     : `${stats.classTitle} | ${ptsText}`;
+
+  if (pointsReadout) {
+    pointsReadout.textContent = state.cares
+      ? ":3 mode active, no perk point limit"
+      : stats.points >= maxPoints()
+      ? "No perk points left"
+      : `${maxPoints() - stats.points} perk points left`;
+  }
 }
 
 function respecBuild() {
