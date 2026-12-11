@@ -26,6 +26,9 @@ html, body {
     url("./assets/Background.png") center / cover no-repeat;
 }
 
+#bottom-hud[hidden] {
+  display: none;
+}
 
 #viewport.dragging {
   cursor: grabbing;
