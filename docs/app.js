@@ -260,6 +260,7 @@ function refreshVisuals(note = "") {
   }
 
   for (const edge of edgeLines) {
+    if (!edge.el) continue;
     const active = state.selected.has(edge.a) && state.selected.has(edge.b);
     edge.el.style.stroke = active ? "#eb695f" : "#878787";
     edge.el.style.strokeWidth = active ? "3.2" : "2.2";
@@ -335,7 +336,7 @@ function onNodeClick(id) {
   refreshVisuals();
 }
 function renderTree() {
-  const ns = "http://w3.org";
+  const ns = "http://www.w3.org/2000/svg";
   edgesSvg.setAttribute("viewBox", `0 0 ${STAGE_W} ${STAGE_H}`);
   edgesSvg.removeAttribute("preserveAspectRatio");
   edgesSvg.innerHTML = "";
