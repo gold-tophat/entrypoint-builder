@@ -316,25 +316,3 @@ html, body {
   object-fit: contain;
   pointer-events: none;
 }
-
-#hud {
-  position: fixed;
-  left: 12px;
-  top: 12px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: rgba(20, 20, 24, 0.82);
-  font-size: 13px;
-}
-
-#reset-view {
-  border: 1px solid #4a4d57;
-  border-radius: 6px;
-  background: #2b2d34;
-  color: inherit;
-  padding: 4px 8px;
-  cursor: pointer;
-}
