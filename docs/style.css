@@ -87,11 +87,12 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  width: 170px;
+  width: max-content;
+  min-width: 190px;
 }
 
 .hud-stack-sm {
-  width: 96px;
+  min-width: 118px;
 }
 
 .hud-zoom {
@@ -116,6 +117,7 @@ html, body {
   font-size: clamp(13px, 1.5vw, 35px);
   line-height: 1.1;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .hud-btn:hover {
