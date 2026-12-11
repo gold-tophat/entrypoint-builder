@@ -409,11 +409,21 @@ function refreshVisuals(note = "") {
     const img = btn.querySelector("img");
     if (!img) continue;
   
-    img.style.filter = isSel
-      ? "none"
-      : isAvail
-      ? "grayscale(1) brightness(0.62)"
-      : "grayscale(1) brightness(0.36)";
+    const match = nodeMatchesFilter(node);
+        if (match === true) {
+          btn.style.boxShadow = `0 0 0 3px ${COLOR.filterMatch}`;
+          img.style.filter = "none";
+        } else if (match === false) {
+          btn.style.boxShadow = "none";
+          img.style.filter = "grayscale(1) brightness(0.24)";
+        } else {
+          btn.style.boxShadow = "none";
+          img.style.filter = isSel
+            ? "none"
+            : isAvail
+            ? "grayscale(1) brightness(0.62)"
+            : "grayscale(1) brightness(0.36)";
+      }
   }
 
   for (const edge of edgeLines) {
