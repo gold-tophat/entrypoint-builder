@@ -22,7 +22,7 @@ const CLASS_MAP = {
 const COLOR = {
   unlocked: "rgb(255, 255, 255)",
   available: "rgb(140, 140, 162)",
-  locked: "rgb(134, 134, 134)",
+  locked: "rgb(74, 74, 74)",
   filterMatch: "rgb(16, 106, 191)",
   filterDim: "rgb(163, 162, 165)",
   edgeActive: "rgb(135, 135, 135)",
