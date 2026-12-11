@@ -39,6 +39,7 @@ const QUAD_TAP_MS = 650;
 const TAP_DRIFT_PX = 18;
 
 const AUTOSAVE_KEY = "ep-builder:legacy:autosave:v1";
+const SHARE_ORIGIN = "https://epshare.epbuilder.workers.dev/";
 
 let tapCount = 0;
 let lastTapAt = 0;
@@ -115,6 +116,29 @@ const iconUrl = (perkName) =>
   `./assets/icons/${encodeURIComponent(perkName)}.png`;
 
 const maxPoints = () => (state.legends ? 99 : 74);
+
+function encodeShareCode(jsonStr) {
+  const bytes = new TextEncoder().encode(jsonStr);
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function loadShareHash() {
+  if (!location.hash.startsWith("#code=")) return false;
+  try {
+    let b64 = decodeURIComponent(location.hash.slice(6))
+      .replace(/-/g, "+")
+      .replace(/_/g, "/");
+    while (b64.length % 4) b64 += "=";
+    const bin = atob(b64);
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    importBuild(new TextDecoder().decode(bytes));
+    return Boolean(state.rootId);
+  } catch {
+    return false;
+  }
+}
 
 function applyCamera() {
   stage.style.transform = `translate(${state.cam.x}px, ${state.cam.y}px) scale(${state.cam.scale})`;
@@ -708,7 +732,27 @@ function openBuildModal() {
     }
   });
 
-  modalBody.append(box, expBtn, impBtn, msg);
+   const linkBtn = document.createElement("button");
+  linkBtn.type = "button";
+  linkBtn.className = "hud-btn";
+  linkBtn.textContent = "Copy Link";
+  linkBtn.addEventListener("click", async () => {
+    if (!state.rootId) {
+      msg.textContent = "Pick a starting class first.";
+      return;
+    }
+    const url = `${SHARE_ORIGIN}?code=${encodeShareCode(exportBuild())}`;
+    box.value = url;
+    try {
+      await navigator.clipboard.writeText(url);
+      msg.textContent = "Link copied.";
+    } catch {
+      box.focus();
+      box.select();
+      msg.textContent = "Copy the link above.";
+    }
+
+  modalBody.append(box, expBtn, impBtn, linkBtn, msg);
   modalEl.hidden = false;
 }
 
@@ -1148,7 +1192,7 @@ async function init() {
 
   renderTree();
   fitCamera();
-  if (!loadAutosave()) {
+  if (!loadShareHash() && !loadAutosave()) {
     refreshVisuals();
     openStartClassModal();
   }
