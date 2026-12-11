@@ -19,6 +19,7 @@ const bottomHudEl = document.getElementById("bottom-hud");
 const filterPop = document.getElementById("filter-pop");
 const filterInput = document.getElementById("filter-input");
 const filterCount = document.getElementById("filter-count");
+const cinematicNotice = document.getElementById("cinematic-notice");
 const filterCats = new Set();
 
 let inspectedTouchId = null;
@@ -570,9 +571,16 @@ function pruneOrphans() {
   syncMasteryOrder();
 }
 
-function toggleCinematicMode() {
+function toggleCinematicMode(input = lastPointerType) {
   const hide = !bottomHudEl.hidden;
   bottomHudEl.hidden = hide;
+  if (cinematicNotice) {
+    cinematicNotice.textContent =
+      input === "touch"
+        ? "YOU ARE IN CINEMATIC MODE, TAP SOMEWHERE EMPTY FOUR TIMES IN QUICK SUCCESSION TO EXIT"
+        : "YOU ARE IN CINEMATIC MODE, PRESS F2 OR X TO EXIT";
+    cinematicNotice.hidden = !hide;
+  }
   if (hide && filterPop) filterPop.hidden = true;
   clearTouchInspect();
 }
@@ -881,7 +889,7 @@ function endPointer(e) {
   if (tapCount >= 4) {
     tapCount = 0;
     lastTapAt = 0;
-    toggleCinematicMode();
+    toggleCinematicMode("touch");
   }
 }
 
@@ -1073,7 +1081,7 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "-") zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1 / 1.15);
   if (e.key === "F2" || k === "x") {
     e.preventDefault();
-    toggleCinematicMode();
+    toggleCinematicMode("mouse");
   }
 });
 
