@@ -38,6 +38,8 @@ const MAX_SCALE = 3.5;
 const QUAD_TAP_MS = 650;
 const TAP_DRIFT_PX = 18;
 
+const AUTOSAVE_KEY = "ep-builder:legacy:autosave:v1";
+
 let tapCount = 0;
 let lastTapAt = 0;
 let touchDownOrigin = null;
@@ -482,6 +484,7 @@ function refreshVisuals(note = "") {
     }
     filterCount.textContent = active ? `${hits} match${hits === 1 ? "" : "es"}` : "";
   }
+  saveAutosave();
 }
 
 function respecBuild() {
@@ -614,7 +617,6 @@ function nodeMatchesFilter(node) {
 
   return catHit && termHit;
 }
-
 
 function openSettingsModal() {
   modalTitle.textContent = "Settings";
@@ -763,6 +765,7 @@ function onNodeClick(id) {
     refreshVisuals(`Need ${path.length} pts (${maxPoints() - stats.points} left)`);
     return;
   }
+  
 
   let newWeapons = 0;
   let newClasses = 0;
@@ -791,6 +794,29 @@ function onNodeClick(id) {
   for (const stepId of path) state.selected.add(stepId);
   syncMasteryOrder();
   refreshVisuals();
+}
+
+function saveAutosave() {
+  try {
+    if (!state.rootId) {
+      localStorage.removeItem(AUTOSAVE_KEY);
+      return;
+    }
+    localStorage.setItem(AUTOSAVE_KEY, exportBuild());
+  } catch {
+  }
+}
+
+function loadAutosave() {
+  try {
+    const raw = localStorage.getItem(AUTOSAVE_KEY);
+    if (!raw) return false;
+    importBuild(raw);
+    return Boolean(state.rootId);
+  } catch {
+    localStorage.removeItem(AUTOSAVE_KEY);
+    return false;
+  }
 }
 
 function renderTree() {
@@ -1122,8 +1148,10 @@ async function init() {
 
   renderTree();
   fitCamera();
-  refreshVisuals();
-  if (!state.rootId) openStartClassModal();
+  if (!loadAutosave()) {
+    refreshVisuals();
+    openStartClassModal();
+  }
 }
 
 init().catch((err) => {
