@@ -16,6 +16,10 @@ const modalBody = document.getElementById("modal-body");
 const pointsReadout = document.getElementById("points-readout");
 const topHudEl = document.getElementById("hud");
 const bottomHudEl = document.getElementById("bottom-hud");
+const filterPop = document.getElementById("filter-pop");
+const filterInput = document.getElementById("filter-input");
+const filterCount = document.getElementById("filter-count");
+const filterCats = new Set();
 
 const STAGE_W = 1200;
 const STAGE_H = 1200;
@@ -477,6 +481,36 @@ function pruneOrphans() {
   syncMasteryOrder();
 }
 
+function nodeMatchesFilter(node) {
+  const terms = filterInput.value
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (!terms.length && !filterCats.size) return null;
+
+  const perk = (node.perk || "").toLowerCase();
+  const cat = (node.category || "").toLowerCase();
+  const info = state.perks?.[node.category]?.[node.perk];
+  const affects = Array.isArray(info?.affects)
+    ? info.affects.join(" ").toLowerCase()
+    : "";
+
+  let catHit = true;
+  if (filterCats.size > 0) {
+    catHit =
+      (filterCats.has("weapon") && (cat === "weapon" || cat === "mastery")) ||
+      (filterCats.has("class") && (node.nodeType === "class" || cat === "class")) ||
+      (filterCats.has("unique") && (cat === "unique" || cat === "major"));
+  }
+
+  const termHit =
+    terms.length === 0 ||
+    terms.some((t) => perk.includes(t) || affects.includes(t));
+
+  return catHit && termHit;
+}
+
 
 function openSettingsModal() {
   modalTitle.textContent = "Settings";
@@ -838,6 +872,32 @@ modalEl.addEventListener("click", (e) => {
 document.getElementById("btn-settings").addEventListener("click", openSettingsModal);
 document.getElementById("btn-build").addEventListener("click", openBuildModal);
 document.getElementById("btn-respec").addEventListener("click", respecBuild);
+
+document.getElementById("btn-filter").addEventListener("click", () => {
+  filterPop.hidden = !filterPop.hidden;
+  if (!filterPop.hidden) filterInput.focus();
+});
+
+filterInput.addEventListener("input", () => refreshVisuals());
+
+for (const btn of document.querySelectorAll(".filter-cat")) {
+  btn.addEventListener("click", () => {
+    const cat = btn.dataset.cat;
+    if (filterCats.has(cat)) filterCats.delete(cat);
+    else filterCats.add(cat);
+    btn.classList.toggle("active", filterCats.has(cat));
+    refreshVisuals();
+  });
+}
+
+document.getElementById("filter-clear").addEventListener("click", () => {
+  filterInput.value = "";
+  filterCats.clear();
+  for (const btn of document.querySelectorAll(".filter-cat")) {
+    btn.classList.remove("active");
+  }
+  refreshVisuals();
+});
 
 window.addEventListener("keydown", (e) => {
   if (e.target.matches("input, textarea")) return;
