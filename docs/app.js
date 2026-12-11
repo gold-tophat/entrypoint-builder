@@ -336,6 +336,8 @@ function onNodeClick(id) {
 }
 function renderTree() {
   const ns = "http://www.w3.org/2000/svg";
+  edgesSvg.setAttribute("viewBox", `0 0 ${STAGE_W} ${STAGE_H}`);
+  edgesSvg.removeAttribute("preserveAspectRatio");
   edgesSvg.innerHTML = "";
   nodesEl.innerHTML = "";
   nodeButtons.clear();
