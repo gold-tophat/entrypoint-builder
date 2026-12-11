@@ -1022,10 +1022,9 @@ window.addEventListener("keydown", (e) => {
   if (k === "d" || e.key === "ArrowRight") { state.cam.x -= step; applyCamera(); }
   if (e.key === "+" || e.key === "=") zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1.15);
   if (e.key === "-") zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1 / 1.15);
-  if (e.key === "X") {
+  if (e.key === "F2" || k === "x") {
     e.preventDefault();
     const hide = !bottomHudEl.hidden;
-    if (topHudEl) topHudEl.hidden = hide;
     bottomHudEl.hidden = hide;
     if (hide && filterPop) filterPop.hidden = true;
     clearTouchInspect();
