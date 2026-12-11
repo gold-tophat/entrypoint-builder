@@ -22,6 +22,30 @@ const STAGE_H = 1200;
 const MIN_SCALE = 0.35;
 const MAX_SCALE = 3.5;
 
+const MINOR_TEMPLATES = {
+  "Masquerade": (v1) => `+${v1}% disguise effectiveness`,
+  "Out of Sight": (v1) => `${v1}% harder to detect`,
+  "Fast Hands": (v1, v2) => `+${v1}% lockpicking speed, +${v2}% weapon swap speed`,
+  "Intimidation": (v1) => `+${v1}% intimidation range & interrogation speed`,
+  "Vital Targets": (v1) => `+${v1}% damage with all weapons`,
+  "Overdrill": (v1) => `+${v1}% drilling speed`,
+  "Deep Pockets": (v1) => `+${v1}% maximum ammo capacity`,
+  "Shock Plating": (v1) => `+${v1}% armor durability`,
+  "Battlefield Medicine": (v1) => `+${v1} HP healed from medkits`,
+  "Vitality": (v1) => `+${v1}% maximum health`,
+  "Quick Swap": (v1) => `+${v1}% weapon reload speed`,
+  "Conditioning": (v1) => `+${v1}s sprint time`,
+  "Investment Opportunities": (v1) => `+${v1}% EXP earned`,
+  "Equipment Specialist": (v1) => `+${v1}% equipment deployment & interaction speed`,
+  "Speedhack": (v1) => `+${v1}% hacking speed`,
+  "Heavy Weapons Training": (v1) => `+${v1}% heavy weapons damage`,
+  "SMG Training": (v1) => `+${v1}% SMG damage`,
+  "Shotgun Training": (v1) => `+${v1}% shotgun damage`,
+  "Rifle Training": (v1) => `+${v1}% rifle damage`,
+  "Pistol Training": (v1) => `+${v1}% pistol damage`,
+  "Sniper Training": (v1) => `+${v1}% sniper rifle damage`,
+};
+
 const CLASS_MAP = {
   "Thief+Engineer": "Breacher",
   "Mercenary+Engineer": "Juggernaut",
@@ -618,6 +642,81 @@ function endPointer(e) {
   if (pointers.size === 0) viewport.classList.remove("dragging");
 }
 
+function buildStatisticsText() {
+  if (!state.rootId) return "No starting class selected.";
+
+  const minorCounts = new Map();
+  const majors = new Set();
+
+  for (const id of state.selected) {
+    const node = state.nodes[id];
+    if (!node || !node.perk || node.nodeType === "class") continue;
+    if (node.category === "minor" || state.perks?.minor?.[node.perk]) {
+      minorCounts.set(node.perk, (minorCounts.get(node.perk) || 0) + 1);
+    } else {
+      majors.add(node.perk);
+    }
+  }
+
+  const stats = getBuildStats();
+  const lines = [
+    `Class: ${stats.classTitle} | Level ${stats.points + 1} (${stats.points}/${maxPoints()} pts)`,
+    "",
+  ];
+
+  const sortedMajors = [...majors].sort();
+  if (sortedMajors.length) {
+    lines.push("— Major Perks & Masteries —");
+    for (const perk of sortedMajors) lines.push(`• ${perk}`);
+    lines.push("");
+  }
+
+  const sortedMinors = [...minorCounts.keys()].sort();
+  if (sortedMinors.length) {
+    lines.push("— Stacked Bonuses —");
+    for (const perk of sortedMinors) {
+      const count = minorCounts.get(perk);
+      const info = state.perks?.minor?.[perk];
+      const fmt = MINOR_TEMPLATES[perk];
+      if (info && fmt) {
+        const v1 = count * (info.per || 0);
+        const v2 = count * (info.per2 || 0);
+        lines.push(`${count}x ${perk} - ${fmt(v1, v2)}`);
+      } else {
+        lines.push(`${count}x ${perk}`);
+      }
+    }
+  }
+
+  return lines.join("\n");
+}
+
+function openStatsModal() {
+  modalTitle.textContent = "Statistics";
+  modalBody.innerHTML = "";
+
+  const box = document.createElement("textarea");
+  box.readOnly = true;
+  box.style.minHeight = "280px";
+  box.value = buildStatisticsText();
+
+  const copyBtn = document.createElement("button");
+  copyBtn.type = "button";
+  copyBtn.className = "hud-btn";
+  copyBtn.textContent = "Copy";
+  copyBtn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(box.value);
+      copyBtn.textContent = "Copied";
+    } catch {
+      box.select();
+    }
+  });
+
+  modalBody.append(box, copyBtn);
+  modalEl.hidden = false;
+}
+
 viewport.addEventListener("pointerup", endPointer);
 viewport.addEventListener("pointercancel", endPointer);
 
@@ -660,6 +759,8 @@ window.addEventListener("keydown", (e) => {
     hideTooltip();
   }
 });
+
+document.getElementById("btn-stats").addEventListener("click", openStatsModal);
 
 document.getElementById("btn-zoom-in").addEventListener("click", () => {
   zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1.15);
