@@ -34,6 +34,11 @@ const STAGE_H = 1200;
 const MIN_SCALE = 0.35;
 const MAX_SCALE = 3.5;
 
+const HOLD_CINEMATIC_MS = 5000;
+const HOLD_MOVE_TOLERANCE = 16;
+let holdTimer = null;
+let holdOrigin = null;
+
 const MINOR_TEMPLATES = {
   "Masquerade": (v1) => `+${v1}% disguise effectiveness`,
   "Out of Sight": (v1) => `${v1}% harder to detect`,
@@ -562,6 +567,13 @@ function pruneOrphans() {
   syncMasteryOrder();
 }
 
+function toggleCinematicMode() {
+  const hide = !bottomHudEl.hidden;
+  bottomHudEl.hidden = hide;
+  if (hide && filterPop) filterPop.hidden = true;
+  clearTouchInspect();
+}
+
 function nodeMatchesFilter(node) {
   const terms = filterInput.value
     .split(",")
@@ -648,6 +660,14 @@ function openSettingsModal() {
 
   modalBody.append(startBtn, legendsBtn, caresBtn);
   modalEl.hidden = false;
+}
+
+function cancelHoldCinematic() {
+  if (holdTimer) {
+    clearTimeout(holdTimer);
+    holdTimer = null;
+  }
+  holdOrigin = null;
 }
 
 function openBuildModal() {
@@ -865,6 +885,15 @@ viewport.addEventListener("pointermove", (e) => {
   const dy = e.clientY - prev.y;
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
+  if (pointers.size !== 1) {
+    cancelHoldCinematic();
+  } else if (
+    holdOrigin &&
+    Math.hypot(e.clientX - holdOrigin.x, e.clientY - holdOrigin.y) > HOLD_MOVE_TOLERANCE
+  ) {
+    cancelHoldCinematic();
+  }
+
   if (pointers.size === 1) {
     state.cam.x += dx;
     state.cam.y += dy;
@@ -877,8 +906,6 @@ viewport.addEventListener("pointermove", (e) => {
     }
     lastPinchDist = dist;
   }
-
-  
 });
 
 function endPointer(e) {
@@ -1024,10 +1051,7 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "-") zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1 / 1.15);
   if (e.key === "F2" || k === "x") {
     e.preventDefault();
-    const hide = !bottomHudEl.hidden;
-    bottomHudEl.hidden = hide;
-    if (hide && filterPop) filterPop.hidden = true;
-    clearTouchInspect();
+    toggleCinematicMode();
   }
 });
 
