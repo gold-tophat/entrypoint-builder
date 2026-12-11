@@ -188,6 +188,25 @@ html, body {
   color: #eb8a5f;
 }
 
+#cinematic-notice {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: 14px;
+  z-index: 15;
+  text-align: center;
+  color: #ffffff;
+  opacity: 0.6;
+  font-family: "Zekton", "Eurostile", "Orbitron", system-ui, sans-serif;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+
+#cinematic-notice[hidden] {
+  display: none;
+}
+
 #edges {
   position: absolute;
   inset: 0;
@@ -198,7 +217,7 @@ html, body {
 
 #edges line {
   stroke: #878787;
-  stroke-width: 2.2;
+  stroke-width: 2;
 }
 
 #filter-pop {
