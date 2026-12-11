@@ -21,7 +21,7 @@ html, body {
   overflow: hidden;
   cursor: grab;
   touch-action: none;
-  background: #1c1d21 url("./assets/Background.png") center / cover no-repeat;
+  background: #a7a7a7 url("./assets/Background.png") center / cover no-repeat;
 }
 
 #viewport.dragging {
