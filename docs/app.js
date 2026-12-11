@@ -30,7 +30,7 @@ const CLASS_MAP = {
 
 const COLOR = {
   unlocked: "rgb(255, 255, 255)",
-  available: "rgb(140, 140, 162)",
+  available: "rgb(175, 175, 202)",
   locked: "rgb(74, 74, 74)",
   filterMatch: "rgb(16, 106, 191)",
   filterDim: "rgb(163, 162, 165)",
