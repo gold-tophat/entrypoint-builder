@@ -338,3 +338,61 @@ button, input, textarea {
   object-fit: contain;
   pointer-events: none;
 }
+
+@media (max-width: 640px) {
+  #bottom-hud {
+    left: 8px;
+    right: 8px;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    gap: 6px;
+  }
+
+  .hud-hints {
+    display: none;
+  }
+
+  .hud-left-grid {
+    gap: 4px;
+  }
+
+  .hud-stack {
+    min-width: 0;
+    gap: 4px;
+  }
+
+  .hud-stack-sm {
+    min-width: 0;
+  }
+
+  .hud-right {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+  }
+
+  #points-readout {
+    font-size: 11px;
+    text-align: right;
+  }
+
+  .hud-btn {
+    padding: 5px 8px;
+    font-size: 12px;
+    box-shadow: 0 0 0 1.5px #ffffff;
+  }
+
+  .hud-zoom {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .hud-square {
+    width: 30px;
+    height: 30px;
+  }
+
+  #filter-pop {
+    right: 8px;
+    bottom: 84px;
+  }
+}
