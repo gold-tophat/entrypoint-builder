@@ -448,9 +448,11 @@ function refreshVisuals(note = "") {
   const ptsText = state.cares
     ? `${stats.points} pts (:3)`
     : `${stats.points}/${maxPoints()} pts`;
-  statusEl.textContent = note
-    ? `${stats.classTitle} | ${ptsText} — ${note}`
-    : `${stats.classTitle} | ${ptsText}`;
+  if (statusEl) {
+    statusEl.textContent = note
+      ? `${stats.classTitle} | ${ptsText} — ${note}`
+      : `${stats.classTitle} | ${ptsText}`;
+  }
 
   if (pointsReadout) {
     pointsReadout.textContent = state.cares
@@ -1022,9 +1024,10 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "-") zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1 / 1.15);
   if (e.key === "X") {
     e.preventDefault();
-    const hide = !topHudEl.hidden;
-    topHudEl.hidden = hide;
+    const hide = !bottomHudEl.hidden;
+    if (topHudEl) topHudEl.hidden = hide;
     bottomHudEl.hidden = hide;
+    if (hide && filterPop) filterPop.hidden = true;
     clearTouchInspect();
   }
 });
@@ -1038,7 +1041,7 @@ document.getElementById("btn-zoom-out").addEventListener("click", () => {
   zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1 / 1.15);
 });
 
-resetBtn.addEventListener("click", fitCamera);
+resetBtn?.addEventListener("click", fitCamera);
 
 window.epBuilder = { exportBuild, importBuild, state, refreshVisuals };
 
@@ -1072,6 +1075,6 @@ async function init() {
 
 init().catch((err) => {
   console.error(err);
-  statusEl.textContent = err.message;
+  if (statusEl) statusEl.textContent = err.message;
 });
 
