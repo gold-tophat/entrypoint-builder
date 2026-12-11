@@ -262,12 +262,17 @@ function refreshVisuals(note = "") {
       available.has(id) || (!state.rootId && node.nodeType === "class");
   
     btn.style.outline = "none";
-    btn.style.opacity = "1";
-    btn.style.filter = isSel ? "none" : "grayscale(1)";
-    btn.style.setProperty(
-      "--tint",
-      isSel ? COLOR.unlocked : isAvail ? COLOR.available : COLOR.locked
-    );
+    btn.style.filter = "none";
+    btn.style.background = "#1c1d21";
+  
+    const img = btn.querySelector("img");
+    if (!img) continue;
+  
+    img.style.filter = isSel
+      ? "none"
+      : isAvail
+      ? "grayscale(1) brightness(0.62)"
+      : "grayscale(1) brightness(0.36)";
   }
 
   for (const edge of edgeLines) {
