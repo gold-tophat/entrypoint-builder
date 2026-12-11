@@ -484,6 +484,36 @@ function setStartingClass(inner) {
   refreshVisuals();
 }
 
+function openStartClassModal() {
+  modalTitle.textContent = "Starting Class";
+  modalBody.innerHTML = "";
+
+  const grid = document.createElement("div");
+  grid.style.display = "grid";
+  grid.style.gridTemplateColumns = "1fr 1fr";
+  grid.style.gap = "8px";
+
+  for (const name of STARTING_CLASSES) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "hud-btn";
+    btn.textContent = name;
+    if (state.startClass === name) {
+      btn.style.background = "rgb(16, 106, 191)";
+    }
+    btn.addEventListener("click", () => {
+      if (state.startClass !== name || !state.rootId) {
+        setStartingClass(name);
+      }
+      modalEl.hidden = true;
+    });
+    grid.appendChild(btn);
+  }
+
+  modalBody.appendChild(grid);
+  modalEl.hidden = false;
+}
+
 function syncMasteryOrder() {
   for (let i = masteryOrder.length - 1; i >= 0; i--) {
     if (!state.selected.has(masteryOrder[i])) masteryOrder.splice(i, 1);
@@ -554,6 +584,12 @@ function openSettingsModal() {
   modalTitle.textContent = "Settings";
   modalBody.innerHTML = "";
 
+  const startBtn = document.createElement("button");
+  startBtn.type = "button";
+  startBtn.className = "hud-btn";
+  startBtn.textContent = `Starting Class: ${state.startClass || "None"}`;
+  startBtn.addEventListener("click", openStartClassModal);
+
   const legendsBtn = document.createElement("button");
   legendsBtn.type = "button";
   legendsBtn.className = "hud-btn";
@@ -596,40 +632,8 @@ function openSettingsModal() {
     syncCares();
     refreshVisuals();
   });
-   const startLabel = document.createElement("div");
-  startLabel.textContent = `Starting Class: ${state.startClass || "None"}`;
 
-  const startWrap = document.createElement("div");
-  startWrap.style.display = "grid";
-  startWrap.style.gridTemplateColumns = "1fr 1fr";
-  startWrap.style.gap = "6px";
-
-  const classBtns = [];
-  const syncStart = () => {
-    startLabel.textContent = `Starting Class: ${state.startClass || "None"}`;
-    for (const { name, btn } of classBtns) {
-      btn.style.background =
-        state.startClass === name ? "rgb(16, 106, 191)" : "";
-    }
-  };
-
-  for (const name of STARTING_CLASSES) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "hud-btn";
-    btn.textContent = name;
-    btn.addEventListener("click", () => {
-      if (state.startClass === name && state.rootId) return;
-      setStartingClass(name);
-      syncStart();
-    });
-    classBtns.push({ name, btn });
-    startWrap.appendChild(btn);
-  }
-  syncStart();
-
-  modalBody.append(startLabel, startWrap, legendsBtn, caresBtn);
-  
+  modalBody.append(startBtn, legendsBtn, caresBtn);
   modalEl.hidden = false;
 }
 
@@ -1027,6 +1031,7 @@ async function init() {
   renderTree();
   fitCamera();
   refreshVisuals();
+  if (!state.rootId) openStartClassModal();
 }
 
 init().catch((err) => {
