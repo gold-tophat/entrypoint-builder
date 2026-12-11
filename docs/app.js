@@ -50,6 +50,8 @@ const MINOR_TEMPLATES = {
   "Sniper Training": (v1) => `+${v1}% sniper rifle damage`,
 };
 
+const STARTING_CLASSES = ["Thief", "Hacker", "Mercenary", "Engineer"];
+
 const CLASS_MAP = {
   "Thief+Engineer": "Breacher",
   "Mercenary+Engineer": "Juggernaut",
@@ -468,6 +470,20 @@ function respecBuild() {
   refreshVisuals();
 }
 
+function setStartingClass(inner) {
+  const rootId = findRootByInner(inner);
+  if (!rootId) {
+    refreshVisuals(`Unknown class: ${inner}`);
+    return;
+  }
+
+  state.rootId = rootId;
+  state.startClass = inner;
+  state.selected = new Set([rootId]);
+  masteryOrder.length = 0;
+  refreshVisuals();
+}
+
 function syncMasteryOrder() {
   for (let i = masteryOrder.length - 1; i >= 0; i--) {
     if (!state.selected.has(masteryOrder[i])) masteryOrder.splice(i, 1);
@@ -580,8 +596,40 @@ function openSettingsModal() {
     syncCares();
     refreshVisuals();
   });
+   const startLabel = document.createElement("div");
+  startLabel.textContent = `Starting Class: ${state.startClass || "None"}`;
 
-  modalBody.append(legendsBtn, caresBtn);
+  const startWrap = document.createElement("div");
+  startWrap.style.display = "grid";
+  startWrap.style.gridTemplateColumns = "1fr 1fr";
+  startWrap.style.gap = "6px";
+
+  const classBtns = [];
+  const syncStart = () => {
+    startLabel.textContent = `Starting Class: ${state.startClass || "None"}`;
+    for (const { name, btn } of classBtns) {
+      btn.style.background =
+        state.startClass === name ? "rgb(16, 106, 191)" : "";
+    }
+  };
+
+  for (const name of STARTING_CLASSES) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "hud-btn";
+    btn.textContent = name;
+    btn.addEventListener("click", () => {
+      if (state.startClass === name && state.rootId) return;
+      setStartingClass(name);
+      syncStart();
+    });
+    classBtns.push({ name, btn });
+    startWrap.appendChild(btn);
+  }
+  syncStart();
+
+  modalBody.append(startLabel, startWrap, legendsBtn, caresBtn);
+  
   modalEl.hidden = false;
 }
 
