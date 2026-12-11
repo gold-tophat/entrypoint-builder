@@ -34,6 +34,7 @@ html, body {
   width: 1200px;
   height: 1200px;
   transform-origin: 0 0;
+  background: #1c1d21 url("./assets/Background.png") center / cover no-repeat;
 }
 
 #bottom-hud {
