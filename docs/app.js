@@ -21,6 +21,14 @@ const filterInput = document.getElementById("filter-input");
 const filterCount = document.getElementById("filter-count");
 const filterCats = new Set();
 
+let inspectedTouchId = null;
+let lastPointerType = "mouse";
+
+function clearTouchInspect() {
+  inspectedTouchId = null;
+  hideTooltip();
+}
+
 const STAGE_W = 1200;
 const STAGE_H = 1200;
 const MIN_SCALE = 0.35;
@@ -468,12 +476,14 @@ function refreshVisuals(note = "") {
 function respecBuild() {
   state.selected = state.rootId ? new Set([state.rootId]) : new Set();
   refreshVisuals();
+  clearTouchInspect();
 }
 
 function setStartingClass(inner) {
   const rootId = findRootByInner(inner);
   if (!rootId) {
     refreshVisuals(`Unknown class: ${inner}`);
+    clearTouchInspect()
     return;
   }
 
@@ -482,6 +492,7 @@ function setStartingClass(inner) {
   state.selected = new Set([rootId]);
   masteryOrder.length = 0;
   refreshVisuals();
+  clearTouchInspect()
 }
 
 function openStartClassModal() {
@@ -730,28 +741,37 @@ function onNodeClick(id) {
 
   let newWeapons = 0;
   let newClasses = 0;
+  let addsMercenary = false;
   for (const stepId of path) {
     const step = state.nodes[stepId];
     if (!step) continue;
-    if (step.category === "mastery" || step.category === "weapon") newWeapons += 1;
-    if (step.nodeType === "class") newClasses += 1;
+    if (isWeaponMastery(step)) newWeapons += 1;
+    if (step.nodeType === "class") {
+      newClasses += 1;
+      if (innerClassName(step) === "Mercenary") addsMercenary = true;
+    }
   }
+
+  const effectiveMaxWeapons = addsMercenary ? 2 : stats.maxWeapons;
 
   if (!state.cares && stats.classCount + newClasses > 2) {
     refreshVisuals(`${stats.classTitle}s cannot take this perk`);
     return;
   }
-  if (!state.cares && stats.weapons + newWeapons > stats.maxWeapons) {
+  if (!state.cares && stats.weapons + newWeapons > effectiveMaxWeapons) {
     refreshVisuals("Weapon Mastery limit reached");
     return;
   }
 
   for (const stepId of path) state.selected.add(stepId);
+  syncMasteryOrder();
   refreshVisuals();
 }
 
 function renderTree() {
   const ns = "http://www.w3.org/2000/svg";
+  const canHover = window.matchMedia("(hover: hover)").matches;
+
   edgesSvg.setAttribute("viewBox", `0 0 ${STAGE_W} ${STAGE_H}`);
   edgesSvg.removeAttribute("preserveAspectRatio");
   edgesSvg.innerHTML = "";
@@ -773,36 +793,52 @@ function renderTree() {
     edgeLines.push({ a, b, el: line });
   }
 
- for (const [id, node] of Object.entries(state.nodes)) {
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "node";
-  btn.style.left = `${node.x * 100}%`;
-  btn.style.top = `${node.y * 100}%`;
+  for (const [id, node] of Object.entries(state.nodes)) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "node";
+    btn.style.left = `${node.x * 100}%`;
+    btn.style.top = `${node.y * 100}%`;
 
-  const diameter = Math.round(node.h * STAGE_H);
-  btn.style.width = `${diameter}px`;
-  btn.style.height = `${diameter}px`;
-  btn.style.aspectRatio = "1 / 1";
+    const diameter = Math.round(node.h * STAGE_H);
+    btn.style.width = `${diameter}px`;
+    btn.style.height = `${diameter}px`;
+    btn.style.aspectRatio = "1 / 1";
 
-  if (node.perk) {
-    const img = document.createElement("img");
-    img.src = iconUrl(node.perk);
-    img.alt = node.perk;
-    img.draggable = false;
-    btn.appendChild(img);
-  }
-
-  btn.addEventListener("pointerenter", (e) => {
-    if (e.pointerType === "mouse") showTooltip(id, e.clientX, e.clientY);
-  });
-  btn.addEventListener("pointermove", (e) => {
-    if (e.pointerType === "mouse" && !tooltipEl.hidden) {
-      positionTooltip(e.clientX, e.clientY);
+    if (node.perk) {
+      const img = document.createElement("img");
+      img.src = iconUrl(node.perk);
+      img.alt = node.perk;
+      img.draggable = false;
+      btn.appendChild(img);
     }
-  });
-  btn.addEventListener("pointerleave", hideTooltip);
-  btn.addEventListener("click", () => onNodeClick(id));
+
+    btn.addEventListener("pointerdown", (e) => {
+      lastPointerType = e.pointerType || "mouse";
+    });
+    btn.addEventListener("pointerenter", (e) => {
+      if (canHover && e.pointerType === "mouse") {
+        showTooltip(id, e.clientX, e.clientY);
+      }
+    });
+    btn.addEventListener("pointermove", (e) => {
+      if (canHover && e.pointerType === "mouse" && !tooltipEl.hidden) {
+        positionTooltip(e.clientX, e.clientY);
+      }
+    });
+    btn.addEventListener("pointerleave", hideTooltip);
+    btn.addEventListener("click", () => {
+      if (lastPointerType === "touch") {
+        if (inspectedTouchId !== id) {
+          inspectedTouchId = id;
+          const rect = btn.getBoundingClientRect();
+          showTooltip(id, rect.left + rect.width / 2, rect.top);
+          return;
+        }
+        clearTouchInspect();
+      }
+      onNodeClick(id);
+    });
 
     nodesEl.appendChild(btn);
     nodeButtons.set(id, btn);
@@ -817,7 +853,7 @@ viewport.addEventListener("pointerdown", (e) => {
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   viewport.classList.add("dragging");
   viewport.setPointerCapture(e.pointerId);
-  hideTooltip()
+  clearTouchInspect()
 });
 
 viewport.addEventListener("pointermove", (e) => {
@@ -984,12 +1020,12 @@ window.addEventListener("keydown", (e) => {
   if (k === "d" || e.key === "ArrowRight") { state.cam.x -= step; applyCamera(); }
   if (e.key === "+" || e.key === "=") zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1.15);
   if (e.key === "-") zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1 / 1.15);
-  if (e.key === "F2") {
+  if (e.key === "X") {
     e.preventDefault();
     const hide = !topHudEl.hidden;
     topHudEl.hidden = hide;
     bottomHudEl.hidden = hide;
-    hideTooltip();
+    clearTouchInspect();
   }
 });
 
