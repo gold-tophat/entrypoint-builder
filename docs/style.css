@@ -342,11 +342,12 @@ button, input, textarea {
 /* yeah bro we totally love phone users */
 @media (max-width: 640px) {
   #bottom-hud {
-    left: 8px;
-    right: 8px;
+    left: 6px;
+    right: 6px;
     bottom: max(6px, env(safe-area-inset-bottom));
-    flex-direction: column;
-    align-items: stretch;
+    display: grid;
+    grid-template-columns: auto auto 1.35fr auto;
+    align-items: center;
     gap: 4px;
   }
 
@@ -355,43 +356,54 @@ button, input, textarea {
     display: none;
   }
 
-  .hud-left-grid {
-    width: 100%;
-  }
-
-  .hud-stack {
-    flex-direction: row;
-    flex-wrap: wrap;
-    width: 100%;
-    min-width: 0;
-    gap: 4px;
-  }
-
+  .hud-corner,
+  .hud-left-grid,
+  .hud-stack,
   .hud-stack-sm {
-    width: auto;
-    min-width: 0;
+    display: contents;
   }
 
-  .hud-right {
-    justify-content: space-between;
-    align-items: center;
-    gap: 6px;
+  #btn-filter   { grid-row: 1; grid-column: 1; }
+  #btn-settings { grid-row: 1; grid-column: 2; }
+  #btn-build    { grid-row: 1; grid-column: 3; }
+  #btn-stats    { grid-row: 1; grid-column: 4; }
+
+  #btn-respec {
+    grid-row: 2;
+    grid-column: 1;
   }
 
   #points-readout {
+    grid-row: 2;
+    grid-column: 2 / -1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: right;
     font-size: 11px;
+    line-height: 1.1;
   }
 
   .hud-btn {
-    padding: 4px 8px;
-    font-size: 12px;
-    box-shadow: 0 0 0 1.5px #ffffff;
+    min-width: 0;
+    padding: 4px 6px;
+    font-size: 11px;
+    line-height: 1.1;
+    box-shadow: 0 0 0 1px #ffffff;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: auto;
+  }
+
+  #points-readout {
+    pointer-events: auto;
   }
 
   #filter-pop {
-    left: 8px;
-    right: 8px;
-    bottom: 68px;
+    left: 6px;
+    right: 6px;
+    bottom: 62px;
     width: auto;
   }
 }
