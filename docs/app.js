@@ -347,10 +347,10 @@ function renderTree() {
     if (!na || !nb) continue;
 
     const line = document.createElementNS(ns, "line");
-    line.setAttribute("x1", String(na.x * 1000));
-    line.setAttribute("y1", String(na.y * 1000));
-    line.setAttribute("x2", String(nb.x * 1000));
-    line.setAttribute("y2", String(nb.y * 1000));
+    line.setAttribute("x1", String(na.x * STAGE_W));
+    line.setAttribute("y1", String(na.y * STAGE_H));
+    line.setAttribute("x2", String(nb.x * STAGE_W));
+    line.setAttribute("y2", String(nb.y * STAGE_H));
     edgesSvg.appendChild(line);
     edgeLines.push({ a, b, el: line });
   }
