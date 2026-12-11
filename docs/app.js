@@ -4,6 +4,12 @@ const edgesSvg = document.getElementById("edges");
 const nodesEl = document.getElementById("nodes");
 const statusEl = document.getElementById("status");
 const resetBtn = document.getElementById("reset-view");
+const tooltipEl = document.getElementById("tooltip");
+const ttName = document.getElementById("tt-name");
+const ttDesc = document.getElementById("tt-desc");
+const ttAffects = document.getElementById("tt-affects");
+const ttCantTake = document.getElementById("tt-canttake");
+const ttNoPerk = document.getElementById("tt-noperk");
 
 const STAGE_W = 1200;
 const STAGE_H = 1200;
@@ -119,6 +125,59 @@ function getBuildStats() {
     classCount: classes.length,
     classTitle,
   };
+}
+
+function positionTooltip(clientX, clientY) {
+  const pad = 12;
+  const rect = tooltipEl.getBoundingClientRect();
+  let left = clientX + 14;
+  let top = clientY + 14;
+
+  if (left + rect.width + pad > window.innerWidth) {
+    left = clientX - rect.width - 14;
+  }
+  if (top + rect.height + pad > window.innerHeight) {
+    top = clientY - rect.height - 14;
+  }
+
+  tooltipEl.style.left = `${Math.max(pad, left)}px`;
+  tooltipEl.style.top = `${Math.max(pad, top)}px`;
+}
+
+function showTooltip(id, clientX, clientY) {
+  const node = state.nodes[id];
+  const info = node && state.perks?.[node.category]?.[node.perk];
+  if (!info) {
+    tooltipEl.hidden = true;
+    return;
+  }
+
+  const stats = getBuildStats();
+  const isSel = state.selected.has(id);
+  const isClass = node.nodeType === "class";
+
+  ttName.textContent = node.perk;
+  ttDesc.textContent = Array.isArray(info.desc) ? info.desc.join("\n") : "";
+  ttAffects.textContent =
+    Array.isArray(info.affects) && info.affects.length
+      ? `Affects: ${info.affects.join(", ")}`
+      : "";
+
+  ttCantTake.textContent =
+    !state.cares && !isSel && isClass && stats.classCount >= 2
+      ? `${stats.classTitle}s cannot take this perk.`
+      : "";
+  ttNoPerk.textContent =
+    !state.cares && !isSel && state.rootId && stats.points >= maxPoints()
+      ? `You have hit the perk points cap (${maxPoints()})`
+      : "";
+
+  tooltipEl.hidden = false;
+  positionTooltip(clientX, clientY);
+}
+
+function hideTooltip() {
+  tooltipEl.hidden = true;
 }
 
 function findShortestPath(targetId) {
@@ -375,31 +434,39 @@ function renderTree() {
     edgeLines.push({ a, b, el: line });
   }
 
-  for (const [id, node] of Object.entries(state.nodes)) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "node";
-    btn.title = node.perk || id;
-    btn.style.left = `${node.x * 100}%`;
-    btn.style.top = `${node.y * 100}%`;
+ for (const [id, node] of Object.entries(state.nodes)) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "node";
+  btn.style.left = `${node.x * 100}%`;
+  btn.style.top = `${node.y * 100}%`;
 
-    const diameter = Math.round(node.h * STAGE_H);
-    btn.style.width = `${diameter}px`;
-    btn.style.height = `${diameter}px`;
-    btn.style.aspectRatio = "1 / 1";
+  const diameter = Math.round(node.h * STAGE_H);
+  btn.style.width = `${diameter}px`;
+  btn.style.height = `${diameter}px`;
+  btn.style.aspectRatio = "1 / 1";
 
-    if (node.perk) {
-      const img = document.createElement("img");
-      img.src = iconUrl(node.perk);
-      img.alt = node.perk;
-      img.draggable = false;
-      btn.appendChild(img);
-    }
-
-    btn.addEventListener("click", () => onNodeClick(id));
-    nodesEl.appendChild(btn);
-    nodeButtons.set(id, btn);
+  if (node.perk) {
+    const img = document.createElement("img");
+    img.src = iconUrl(node.perk);
+    img.alt = node.perk;
+    img.draggable = false;
+    btn.appendChild(img);
   }
+
+  btn.addEventListener("pointerenter", (e) => {
+    if (e.pointerType === "mouse") showTooltip(id, e.clientX, e.clientY);
+  });
+  btn.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "mouse" && !tooltipEl.hidden) {
+      positionTooltip(e.clientX, e.clientY);
+    }
+  });
+  btn.addEventListener("pointerleave", hideTooltip);
+  btn.addEventListener("click", () => onNodeClick(id));
+
+  nodesEl.appendChild(btn);
+  nodeButtons.set(id, btn);
 }
 
 const pointers = new Map();
@@ -410,6 +477,7 @@ viewport.addEventListener("pointerdown", (e) => {
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   viewport.classList.add("dragging");
   viewport.setPointerCapture(e.pointerId);
+  hideTooltip()
 });
 
 viewport.addEventListener("pointermove", (e) => {
@@ -431,6 +499,8 @@ viewport.addEventListener("pointermove", (e) => {
     }
     lastPinchDist = dist;
   }
+
+  
 });
 
 function endPointer(e) {
