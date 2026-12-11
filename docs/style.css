@@ -65,6 +65,16 @@ html, body {
   overflow: hidden;
 }
 
+.node::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--tint, #868686);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
 .node img {
   display: block;
   width: 100%;
