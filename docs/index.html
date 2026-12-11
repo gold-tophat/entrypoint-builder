@@ -14,10 +14,29 @@
     </div>
   </main>
 
-  <div id="hud">
+<div id="hud">
     <span id="status">Loading tree...</span>
     <button id="reset-view" type="button">Reset (R)</button>
   </div>
+
+  <nav id="bottom-hud">
+    <div class="hud-group">
+      <button id="btn-settings" class="hud-btn" type="button">Settings</button>
+      <button id="btn-build" class="hud-btn" type="button">Build</button>
+      <button id="btn-stats" class="hud-btn" type="button">Statistics</button>
+      <button id="btn-respec" class="hud-btn" type="button">Respec</button>
+    </div>
+  </nav>
+
+  <section id="modal" hidden>
+    <div id="modal-card">
+      <div id="modal-head">
+        <h2 id="modal-title"></h2>
+        <button id="modal-close" class="hud-btn" type="button">X</button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </section>
 
     <aside id="tooltip" hidden>
     <div id="tt-name"></div>
