@@ -5,8 +5,8 @@ const nodesEl = document.getElementById("nodes");
 const statusEl = document.getElementById("status");
 const resetBtn = document.getElementById("reset-view");
 
-const STAGE_W = 1600;
-const STAGE_H = 900;
+const STAGE_W = 1200;
+const STAGE_H = 1200;
 const MIN_SCALE = 0.35;
 const MAX_SCALE = 3.5;
 
