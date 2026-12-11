@@ -357,13 +357,15 @@ function renderTree() {
 
   for (const [id, node] of Object.entries(state.nodes)) {
     const btn = document.createElement("button");
+    const diameter = node.h * STAGE_H;
     btn.type = "button";
     btn.className = "node";
     btn.title = node.perk || id;
     btn.style.left = `${node.x * 100}%`;
     btn.style.top = `${node.y * 100}%`;
-    btn.style.width = `${node.w * 100}%`;
-    btn.style.height = `${node.h * 100}%`;
+    btn.style.width = `${diameter}px`;
+    btn.style.height = `${diameter}px`;
+
 
     if (node.perk) {
       const img = document.createElement("img");
