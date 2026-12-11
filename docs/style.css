@@ -198,6 +198,50 @@ html, body {
   stroke-width: 2.2;
 }
 
+#filter-pop {
+  position: fixed;
+  right: 12px;
+  bottom: 108px;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(300px, calc(100vw - 24px));
+  padding: 10px;
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px #ffffff;
+  background: rgba(34, 34, 38, 0.96);
+}
+
+#filter-pop[hidden] {
+  display: none;
+}
+
+#filter-input {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid #555864;
+  border-radius: 4px;
+  background: #18191d;
+  color: #ffffff;
+  font-size: 13px;
+}
+
+#filter-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#filter-cats .hud-btn {
+  font-size: 13px;
+  padding: 5px 9px;
+}
+
+#filter-cats .hud-btn.active {
+  background: rgb(16, 106, 191);
+}
+
 #tooltip {
   position: fixed;
   z-index: 20;
