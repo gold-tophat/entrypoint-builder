@@ -335,13 +335,13 @@ function onNodeClick(id) {
   refreshVisuals();
 }
 function renderTree() {
-  const ns = "http://www.w3.org/2000/svg";
+  const ns = "http://w3.org";
+  edgesSvg.setAttribute("viewBox", `0 0 ${STAGE_W} ${STAGE_H}`);
+  edgesSvg.removeAttribute("preserveAspectRatio");
   edgesSvg.innerHTML = "";
   nodesEl.innerHTML = "";
   nodeButtons.clear();
   edgeLines.length = 0;
-  edgesSvg.setAttribute("viewBox", `0 0 ${STAGE_W} ${STAGE_H}`);
-  edgesSvg.removeAttribute("preserveAspectRatio");
 
   for (const [a, b] of state.edges) {
     const na = state.nodes[a];
@@ -359,15 +359,16 @@ function renderTree() {
 
   for (const [id, node] of Object.entries(state.nodes)) {
     const btn = document.createElement("button");
-    const diameter = node.h * STAGE_H;
     btn.type = "button";
     btn.className = "node";
     btn.title = node.perk || id;
     btn.style.left = `${node.x * 100}%`;
     btn.style.top = `${node.y * 100}%`;
+
+    const diameter = Math.round(node.h * STAGE_H);
     btn.style.width = `${diameter}px`;
     btn.style.height = `${diameter}px`;
-
+    btn.style.aspectRatio = "1 / 1";
 
     if (node.perk) {
       const img = document.createElement("img");
