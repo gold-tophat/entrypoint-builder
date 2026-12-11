@@ -65,6 +65,11 @@ const COLOR = {
   edgeInactive: "rgb(92, 73, 97)",
 };
 
+const isWeaponMastery = (node) =>
+  Boolean(node && (node.category === "mastery" || node.category === "weapon"));
+
+const masteryOrder = [];
+
 const state = {
   nodes: {},
   edges: [],
@@ -322,14 +327,57 @@ function importBuild(raw) {
     if (state.nodes[id]) nextSelected.add(id);
   }
 
-  const spent = nextSelected.size - 1;
-  const cap = data.legends ? 99 : 74;
-  if (!data.cares && spent > cap) {
-    throw new Error(`Build exceeds cap (${spent}/${cap} pts)`);
+  const cares = Boolean(data.cares);
+  const legends = Boolean(data.legends);
+
+  if (!cares) {
+    const spent = nextSelected.size - 1;
+    const cap = legends ? 99 : 74;
+    if (spent > cap) {
+      throw new Error(`Build exceeds cap (${spent}/${cap} pts)`);
+    }
+
+    const visited = new Set([rootId]);
+    const queue = [rootId];
+    let classes = 0;
+    let weapons = 0;
+    let hasMercenary = false;
+
+    for (let head = 0; head < queue.length; head++) {
+      const curr = queue[head];
+      const node = state.nodes[curr];
+      if (node) {
+        if (node.nodeType === "class") {
+          classes += 1;
+          if (innerClassName(node) === "Mercenary") hasMercenary = true;
+        }
+        if (node.category === "mastery" || node.category === "weapon") {
+          weapons += 1;
+        }
+      }
+
+      for (const nxt of state.adj[curr] || []) {
+        if (nextSelected.has(nxt) && !visited.has(nxt)) {
+          visited.add(nxt);
+          queue.push(nxt);
+        }
+      }
+    }
+
+    const orphans = nextSelected.size - visited.size;
+    if (orphans > 0) {
+      throw new Error(`${orphans} disconnected (orphan) node(s)`);
+    }
+    if (classes > 2) {
+      throw new Error("Cannot have more than 2 base classes");
+    }
+    if (weapons > (hasMercenary ? 2 : 1)) {
+      throw new Error("Weapon Mastery limit exceeded");
+    }
   }
 
-  state.legends = Boolean(data.legends);
-  state.cares = Boolean(data.cares);
+  state.legends = legends;
+  state.cares = cares;
   state.startClass = data.startClass;
   state.rootId = rootId;
   state.selected = nextSelected;
@@ -393,6 +441,42 @@ function respecBuild() {
   state.selected = state.rootId ? new Set([state.rootId]) : new Set();
   refreshVisuals();
 }
+
+function syncMasteryOrder() {
+  for (let i = masteryOrder.length - 1; i >= 0; i--) {
+    if (!state.selected.has(masteryOrder[i])) masteryOrder.splice(i, 1);
+  }
+  for (const id of state.selected) {
+    if (isWeaponMastery(state.nodes[id]) && !masteryOrder.includes(id)) {
+      masteryOrder.push(id);
+    }
+  }
+}
+
+function pruneOrphans() {
+  if (!state.rootId || !state.selected.has(state.rootId)) {
+    state.selected.clear();
+    masteryOrder.length = 0;
+    return;
+  }
+
+  const keep = new Set([state.rootId]);
+  const queue = [state.rootId];
+
+  for (let head = 0; head < queue.length; head++) {
+    const curr = queue[head];
+    for (const nxt of state.adj[curr] || []) {
+      if (state.selected.has(nxt) && !keep.has(nxt)) {
+        keep.add(nxt);
+        queue.push(nxt);
+      }
+    }
+  }
+
+  state.selected = keep;
+  syncMasteryOrder();
+}
+
 
 function openSettingsModal() {
   modalTitle.textContent = "Settings";
@@ -503,11 +587,26 @@ function onNodeClick(id) {
       refreshVisuals("Required by another perk");
       return;
     }
+
+    const removingMerc =
+      node.nodeType === "class" && innerClassName(node) === "Mercenary";
+
     if (id === state.rootId) {
       state.rootId = null;
       state.startClass = "";
     }
+
     state.selected.delete(id);
+    syncMasteryOrder();
+
+    if (!state.cares && removingMerc) {
+      while (masteryOrder.length > 1) {
+        const newestMastery = masteryOrder.pop();
+        state.selected.delete(newestMastery);
+      }
+      pruneOrphans();
+    }
+
     refreshVisuals();
     return;
   }
