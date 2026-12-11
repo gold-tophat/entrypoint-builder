@@ -335,7 +335,7 @@ function onNodeClick(id) {
   refreshVisuals();
 }
 function renderTree() {
-  const ns = "http://w3.org";
+  const ns = "http://www.w3.org/2000/svg";
   edgesSvg.innerHTML = "";
   nodesEl.innerHTML = "";
   nodeButtons.clear();
