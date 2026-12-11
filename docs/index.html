@@ -19,12 +19,31 @@
     <button id="reset-view" type="button">Reset (R)</button>
   </div>
 
-  <nav id="bottom-hud">
-    <div class="hud-group">
-      <button id="btn-settings" class="hud-btn" type="button">Settings</button>
-      <button id="btn-build" class="hud-btn" type="button">Build</button>
-      <button id="btn-stats" class="hud-btn" type="button">Statistics</button>
-      <button id="btn-respec" class="hud-btn" type="button">Respec</button>
+ <nav id="bottom-hud">
+    <div class="hud-corner hud-left">
+      <div class="hud-hints">
+        <div>[F2] - Cinematic Mode</div>
+        <div>[R] - Reset Canvas Position</div>
+      </div>
+      <div class="hud-left-grid">
+        <div class="hud-stack">
+          <button id="btn-settings" class="hud-btn" type="button">Settings</button>
+          <button id="btn-build" class="hud-btn" type="button">Export/Import</button>
+          <button id="btn-stats" class="hud-btn" type="button">Statistics</button>
+        </div>
+        <div class="hud-zoom">
+          <button id="btn-zoom-in" class="hud-btn hud-square" type="button">+</button>
+          <button id="btn-zoom-out" class="hud-btn hud-square" type="button">-</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-corner hud-right">
+      <div id="points-readout"></div>
+      <div class="hud-stack hud-stack-sm">
+        <button id="btn-respec" class="hud-btn" type="button">Respec</button>
+        <button id="btn-filter" class="hud-btn" type="button">Filter</button>
+      </div>
     </div>
   </nav>
 
