@@ -13,6 +13,9 @@ const ttNoPerk = document.getElementById("tt-noperk");
 const modalEl = document.getElementById("modal");
 const modalTitle = document.getElementById("modal-title");
 const modalBody = document.getElementById("modal-body");
+const pointsReadout = document.getElementById("points-readout");
+const topHudEl = document.getElementById("hud");
+const bottomHudEl = document.getElementById("bottom-hud");
 
 const STAGE_W = 1200;
 const STAGE_H = 1200;
@@ -641,6 +644,20 @@ window.addEventListener("keydown", (e) => {
   if (k === "d" || e.key === "ArrowRight") { state.cam.x -= step; applyCamera(); }
   if (e.key === "+" || e.key === "=") zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1.15);
   if (e.key === "-") zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1 / 1.15);
+  if (e.key === "F2") {
+    e.preventDefault();
+    const hide = !topHudEl.hidden;
+    topHudEl.hidden = hide;
+    bottomHudEl.hidden = hide;
+    hideTooltip();
+  }
+});
+
+document.getElementById("btn-zoom-in").addEventListener("click", () => {
+  zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1.15);
+});
+document.getElementById("btn-zoom-out").addEventListener("click", () => {
+  zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1 / 1.15);
 });
 
 resetBtn.addEventListener("click", fitCamera);
