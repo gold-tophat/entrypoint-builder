@@ -21,7 +21,7 @@ const CLASS_MAP = {
 
 const COLOR = {
   unlocked: "rgb(255, 255, 255)",
-  available: "rgb(175, 175, 202)",
+  available: "rgb(140, 140, 162)",
   locked: "rgb(134, 134, 134)",
   filterMatch: "rgb(16, 106, 191)",
   filterDim: "rgb(163, 162, 165)",
@@ -261,9 +261,9 @@ function refreshVisuals(note = "") {
     const isAvail =
       available.has(id) || (!state.rootId && node.nodeType === "class");
   
-    btn.style.filter = "none";
     btn.style.outline = "none";
     btn.style.opacity = "1";
+    btn.style.filter = isSel ? "none" : "grayscale(1)";
     btn.style.setProperty(
       "--tint",
       isSel ? COLOR.unlocked : isAvail ? COLOR.available : COLOR.locked
