@@ -449,6 +449,18 @@ function refreshVisuals(note = "") {
       ? "No perk points left"
       : `${maxPoints() - stats.points} perk points left`;
   }
+  if (filterCount) {
+    let active = false;
+    let hits = 0;
+    for (const node of Object.values(state.nodes)) {
+      const m = nodeMatchesFilter(node);
+      if (m !== null) {
+        active = true;
+        if (m) hits += 1;
+      }
+    }
+    filterCount.textContent = active ? `${hits} match${hits === 1 ? "" : "es"}` : "";
+  }
 }
 
 function respecBuild() {
