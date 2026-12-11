@@ -411,6 +411,7 @@ function onNodeClick(id) {
   for (const stepId of path) state.selected.add(stepId);
   refreshVisuals();
 }
+
 function renderTree() {
   const ns = "http://www.w3.org/2000/svg";
   edgesSvg.setAttribute("viewBox", `0 0 ${STAGE_W} ${STAGE_H}`);
@@ -465,8 +466,9 @@ function renderTree() {
   btn.addEventListener("pointerleave", hideTooltip);
   btn.addEventListener("click", () => onNodeClick(id));
 
-  nodesEl.appendChild(btn);
-  nodeButtons.set(id, btn);
+    nodesEl.appendChild(btn);
+    nodeButtons.set(id, btn);
+  }
 }
 
 const pointers = new Map();
