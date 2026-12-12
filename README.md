@@ -81,7 +81,7 @@ Actually, there are two separate keybinds for the website and .rbxl.
 
 # FAQ
 
-**Q: Who and what is this for?**
+**Q: Who and what is this for?**  
 **A:** I know I'm not the only Entry Point player who got tired of counting perk points manually in art programs. I believe that builders for games like this should be more common.
 
 **Q: Is the .rbxl file safe? Does it contain any malware or backdoors?**  
@@ -95,6 +95,9 @@ Actually, there are two separate keybinds for the website and .rbxl.
 
 **Q: Can I share builds between the Website and the .rbxl?**  
 **A:** Yes, this is an intended feature of the Builder, if you exported a builder code on the Website and wished to import it into the .rbxl (and vice versa).
+
+**Q: Does EntryPoint Builder have an official Discord/Community/Other Social Media?**  
+**A:** No.
 
 **Q: When is Freelancer's Cut support coming?**  
 **A:** It is currently in development and planned for an upcoming update once the Legacy builder is fully polished.
