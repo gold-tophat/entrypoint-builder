@@ -104,7 +104,7 @@ Actually, there are two separate keybinds for the website and .rbxl.
 
 **Q: Can I contribute or report a bug?**  
 **A:** Yes you can. Submit a pull-request or contact me on Discord with details. You may contact me if it is for a feature suggestion or bug report. Title your reports clearly or your report may not be handled.
-
+ 
 ---
 
 # Credits & Disclaimer
