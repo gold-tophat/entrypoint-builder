@@ -81,23 +81,26 @@ Actually, there are two separate keybinds for the website and .rbxl.
 
 # FAQ
 
-**Is the `.rbxl` file safe? Does it contain any malware or backdoors?**
-Yes, it is 100% safe, there aren't any malicious code bits, the .rbxl code is open-sourced and licensed to allow you to view and read the Luau scripts yourself.
+**Q: Who and what is this for?**
+**A:** I know I'm not the only Entry Point player who got tired of counting perk points manually in art programs. I believe that builders for games like this should be more common.
 
-**Should I use the Website or the `.rbxl`?**
-Use the **Website** if you plan on sharing builds through links instead of codes, or are on mobile. Use the **.rbxl** if you wish to modify the Luau scripts directly or for offline access.
+**Q: Is the .rbxl file safe? Does it contain any malware or backdoors?**  
+**A:** Yes, it is 100% safe, there aren't any malicious code bits, the .rbxl code is open-sourced and licensed to allow you to view and read the Luau scripts yourself.
 
-**Why doesn't the Website look 100% identical to the `.rbxl`?**
-Roblox UI elements don't translate one-to-one into standard HTML/CSS, so the web port adapts the layout for browser performance and mobile touch screens while keeping all the same stats, pathing, and features.
+**Q: Should I use the Website or the .rbxl?**  
+**A:** Use the Website if you plan on sharing builds through links instead of codes, or are on mobile. Use the .rbxl if you wish to modify the Luau scripts directly or for offline access.
 
-**Can I share builds between the Website and the `.rbxl`?**
-Yes, this is an intended feature of the Builder, if you exported a builder code on the **Website** and wished to import it into the **.rbxl** *(and vice versa).*
+**Q: Why doesn't the Website look 100% identical to the .rbxl?**  
+**A:** Roblox UI elements don't translate one-to-one into standard HTML/CSS, so the web port adapts the layout for browser performance and mobile touch screens while keeping all the same stats, pathing, and features.
 
-**When is *Freelancer's Cut* support coming?**
-It is currently in development and planned for an upcoming update once the Legacy builder is fully polished.
+**Q: Can I share builds between the Website and the .rbxl?**  
+**A:** Yes, this is an intended feature of the Builder, if you exported a builder code on the Website and wished to import it into the .rbxl (and vice versa).
 
-**Can I contribute or report a bug?**
-Yes, you can. Submit a pull-request or contact me on Discord with details. You may contact me if it is for a feature suggestion or bug report. Title your reports clearly or your report may not be handled.
+**Q: When is Freelancer's Cut support coming?**  
+**A:** It is currently in development and planned for an upcoming update once the Legacy builder is fully polished.
+
+**Q: Can I contribute or report a bug?**  
+**A:** Yes you can. Submit a pull-request or contact me on Discord with details. You may contact me if it is for a feature suggestion or bug report. Title your reports clearly or your report may not be handled.
 
 ---
 
