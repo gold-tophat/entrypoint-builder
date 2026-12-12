@@ -97,7 +97,7 @@ Actually, there are two separate keybinds for the website and .rbxl.
 **A:** Yes, this is an intended feature of the Builder, if you exported a builder code on the Website and wished to import it into the .rbxl (and vice versa).
 
 **Q: Does EntryPoint Builder have an official Discord/Community/Other Social Media?**  
-**A:** No. Moderating social media for me is a waste of time.
+**A:** No. Moderating social media for me is a waste of time, but I do give permission for anyone out there to create community servers.
 
 **Q: When is Freelancer's Cut support coming?**  
 **A:** It is currently in development and planned for an upcoming update once the Legacy builder is fully polished.
