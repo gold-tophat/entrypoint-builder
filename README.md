@@ -28,6 +28,7 @@ A 100% client-side, interactive skill tree planner for the Roblox game **Entry P
 * **Accurate Tooltips & Cinematic Mode:** Hover any node to view perk descriptions and affected weapons, or press `F2` to hide the HUD for clean screenshots.
 * **Website:** A website so you don't have to open up Roblox Studio, this includes mobile support.
   * **Autosaving:** Local autosaving is included, incase you refresh the page on accident.
+  * **Link Sharing:** Automatically generates a link for you to share on sites like Discord and renders a preview card.
 
 ---
 
