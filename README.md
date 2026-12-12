@@ -7,6 +7,7 @@ A 100% client-side, interactive skill tree planner for the Roblox game **Entry P
 ---
 
 # Demo
+*These are demos for the .rbxl, however the website version works closely and almost the same.*
 | Auto Build Statistics | JSON Import & Export |
 | :---: | :---: |
 | <img width="420" alt="buildimportandstatisticsdemo" src="https://github.com/user-attachments/assets/4a9eba89-5ac8-4a5e-92b5-8131b6e9eb00" /> | <img width="420" alt="buildimportdemo" src="https://github.com/user-attachments/assets/bfb2ce1e-149d-4f1a-8f66-6e32b6af2e5f" /> |
@@ -29,6 +30,7 @@ A 100% client-side, interactive skill tree planner for the Roblox game **Entry P
 * **Website:** A website so you don't have to open up Roblox Studio, this includes mobile support.
   * **Autosaving:** Local autosaving is included, in the case you refresh your builder page by accident.
   * **Link Sharing:** Automatically generates a link for you to share on sites like Discord and renders a preview card.
+  * *Notice: The Website designs will not match with the .rbxl, this is due to html limitations.*
 
 ---
 
