@@ -37,8 +37,8 @@ function clearTouchInspect() {
   hideTooltip();
 }
 
-const STAGE_W = 1200;
-const STAGE_H = 1200;
+const stageW = () => (state.mode === "fc" ? 2200 : 1200);
+const stageH = () => (state.mode === "fc" ? 2200 : 1200);
 const MIN_SCALE = 0.35;
 const MAX_SCALE = 3.5;
 
@@ -195,10 +195,12 @@ function applyCamera() {
 function fitCamera() {
   const vw = viewport.clientWidth;
   const vh = viewport.clientHeight;
-  const scale = Math.min(vw / STAGE_W, vh / STAGE_H) * 0.94;
+  const w = stageW();
+  const h = stageH();
+  const scale = Math.min(vw / w, vh / h) * 0.94;
   state.cam.scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale));
-  state.cam.x = (vw - STAGE_W * state.cam.scale) / 2;
-  state.cam.y = (vh - STAGE_H * state.cam.scale) / 2;
+  state.cam.x = (vw - w * state.cam.scale) / 2;
+  state.cam.y = (vh - h * state.cam.scale) / 2;
   applyCamera();
 }
 
@@ -1471,9 +1473,13 @@ function toggleCinematicMode(input = lastPointerType) {
 
 function renderTree() {
   const ns = "http://www.w3.org/2000/svg";
-  const canHover = window.matchMedia("(hover: hover)").matches;
+    const canHover = window.matchMedia("(hover: hover)").matches;
+  const w = stageW();
+  const h = stageH();
 
-  edgesSvg.setAttribute("viewBox", `0 0 ${STAGE_W} ${STAGE_H}`);
+  stage.style.width = `${w}px`;
+  stage.style.height = `${h}px`;
+  edgesSvg.setAttribute("viewBox", `0 0 ${w} ${h}`);
   edgesSvg.removeAttribute("preserveAspectRatio");
   edgesSvg.innerHTML = "";
   nodesEl.innerHTML = "";
@@ -1486,10 +1492,10 @@ function renderTree() {
     if (!na || !nb) continue;
 
     const line = document.createElementNS(ns, "line");
-    line.setAttribute("x1", String(na.x * STAGE_W));
-    line.setAttribute("y1", String(na.y * STAGE_H));
-    line.setAttribute("x2", String(nb.x * STAGE_W));
-    line.setAttribute("y2", String(nb.y * STAGE_H));
+    line.setAttribute("x1", String(na.x * w));
+    line.setAttribute("y1", String(na.y * h));
+    line.setAttribute("x2", String(nb.x * w));
+    line.setAttribute("y2", String(nb.y * h));
     edgesSvg.appendChild(line);
     edgeLines.push({ a, b, el: line });
   }
@@ -1501,7 +1507,7 @@ function renderTree() {
     btn.style.left = `${node.x * 100}%`;
     btn.style.top = `${node.y * 100}%`;
 
-    const diameter = Math.round(node.h * STAGE_H);
+    const diameter = Math.round(node.h * h);
     btn.style.width = `${diameter}px`;
     btn.style.height = `${diameter}px`;
     btn.style.aspectRatio = "1 / 1";
