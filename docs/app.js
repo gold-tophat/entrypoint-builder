@@ -8,21 +8,28 @@ const tooltipEl = document.getElementById("tooltip");
 const ttName = document.getElementById("tt-name");
 const ttDesc = document.getElementById("tt-desc");
 const ttAffects = document.getElementById("tt-affects");
+const ttWiki = document.getElementById("tt-wiki");
 const ttCantTake = document.getElementById("tt-canttake");
 const ttNoPerk = document.getElementById("tt-noperk");
 const modalEl = document.getElementById("modal");
+const modalCard = document.getElementById("modal-card");
 const modalTitle = document.getElementById("modal-title");
 const modalBody = document.getElementById("modal-body");
+const wikiDrawer = document.getElementById("wiki-drawer");
+const wikiTitle = document.getElementById("wiki-title");
+const wikiScroll = document.getElementById("wiki-scroll");
 const pointsReadout = document.getElementById("points-readout");
-const topHudEl = document.getElementById("hud");
 const bottomHudEl = document.getElementById("bottom-hud");
 const filterPop = document.getElementById("filter-pop");
 const filterInput = document.getElementById("filter-input");
+const filterCatsEl = document.getElementById("filter-cats");
 const filterCount = document.getElementById("filter-count");
 const cinematicNotice = document.getElementById("cinematic-notice");
+const btnCombat = document.getElementById("btn-combat");
 const filterCats = new Set();
 
 let inspectedTouchId = null;
+let hoveredTargetId = null;
 let lastPointerType = "mouse";
 
 function clearTouchInspect() {
@@ -38,7 +45,7 @@ const MAX_SCALE = 3.5;
 const QUAD_TAP_MS = 650;
 const TAP_DRIFT_PX = 18;
 
-const AUTOSAVE_KEY = "ep-builder:legacy:autosave:v1";
+const AUTOSAVE_KEY = "ep-builder:autosave:v2";
 const SHARE_ORIGIN = "https://epshare.epbuilder.workers.dev/";
 
 let tapCount = 0;
@@ -46,7 +53,7 @@ let lastTapAt = 0;
 let touchDownOrigin = null;
 let touchDragged = false;
 
-const MINOR_TEMPLATES = {
+const LEGACY_MINOR_TEMPLATES = {
   "Masquerade": (v1) => `+${v1}% disguise effectiveness`,
   "Out of Sight": (v1) => `${v1}% harder to detect`,
   "Fast Hands": (v1, v2) => `+${v1}% lockpicking speed, +${v2}% weapon swap speed`,
@@ -70,7 +77,39 @@ const MINOR_TEMPLATES = {
   "Sniper Training": (v1) => `+${v1}% sniper rifle damage`,
 };
 
+const FC_MINOR_TEMPLATES = {
+  "Conditioning": (n) => `+${n * 6}% max stamina, +${n * 3}% stamina regen speed`,
+  "Applied Force": (n) => `+${n * 5}% drilling, sawing, prying, and door-kicking speed`,
+  "Fast Hands": (n) => {
+    const base = `+${n * 5}% Lockpick Kit speed, +${n * 3}% reload speed`;
+    return n >= 8 ? `${base} (Lockpick Gun unlocked)` : base;
+  },
+  "Masquerade": (n) => `-${n * 3}% disguised & concealed weapon detection speed`,
+  "Discretion": (n) => `-${n * 5}% minor & criminal suspicion detection speed`,
+  "Low Profile": (n) => `-${n * 4}% crouch/slide detection speed, +${n * 3}% dodge chance`,
+  "Efficient Algorithms": (n) => `+${n * 5}% hack deploy speed`,
+  "Critical Insights": (n) => `+${(n * 1.5).toFixed(1)}% crit chance, -${n * 5}% hack network cost (min 5)`,
+  "Technical Expert": (n) => `+${n * 5}% Rewire/Skimmer speed, -${n * 5}% Pineapple suspicion, +${n * 10}% Tracker range`,
+  "Signal Disruption": (n) => `-${n * 4}% camera detection speed`,
+};
+
+const COMBAT_TEMPLATES = {
+  "Vitality": (n) => `+${n * 20}% max health`,
+  "Reinforcement": (n) => `-${n * 10}% bullet damage taken in armor`,
+  "Ammo Reserves": (n) => `+${n * 25}% reserve ammo`,
+  "Vital Targets": (n) => `+${n * 15}% bullet damage to human units`,
+  "Ordnance Supply": (n) => `+${n} explosive capacity, -${n * 20}% explosive cost`,
+};
+
 const STARTING_CLASSES = ["Thief", "Hacker", "Mercenary", "Engineer"];
+
+const DEFAULT_FC_START_PERKS = {
+  "Advanced Protocols": "node_79",
+  "Electrical Engineering": "node_58",
+  "Intimidation": "node_57",
+  "Social Engineering": "node_78",
+  "Lock Artist": "node_96",
+};
 
 const CLASS_MAP = {
   "Thief+Engineer": "Breacher",
@@ -91,31 +130,38 @@ const COLOR = {
   edgeInactive: "rgb(92, 73, 97)",
 };
 
+const cache = { legacy: null, fc: null };
 const isWeaponMastery = (node) =>
   Boolean(node && (node.category === "mastery" || node.category === "weapon"));
-
 const masteryOrder = [];
 
 const state = {
+  mode: "legacy",
   nodes: {},
   edges: [],
   perks: {},
   adj: {},
+  fcMaxPoints: 50,
+  combatMaxPoints: 8,
+  fcStartPerks: { ...DEFAULT_FC_START_PERKS },
   startClass: "",
+  startPerk: "",
   rootId: null,
   legends: false,
   cares: false,
   selected: new Set(),
+  combatSelected: new Set(),
   cam: { x: 0, y: 0, scale: 1 },
 };
 
 const nodeButtons = new Map();
 const edgeLines = [];
 
-const iconUrl = (perkName) =>
-  `./assets/icons/${encodeURIComponent(perkName)}.png`;
+const iconUrl = (perkName, targetMode = state.mode) =>
+  `./assets/icons/${targetMode}/${encodeURIComponent(perkName)}.png`;
 
-const maxPoints = () => (state.legends ? 99 : 74);
+const maxPoints = () =>
+  state.mode === "fc" ? state.fcMaxPoints : state.legends ? 99 : 74;
 
 function encodeShareCode(jsonStr) {
   const bytes = new TextEncoder().encode(jsonStr);
@@ -124,16 +170,18 @@ function encodeShareCode(jsonStr) {
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-function loadShareHash() {
+function decodeShareCode(token) {
+  let b64 = decodeURIComponent(token.trim()).replace(/-/g, "+").replace(/_/g, "/");
+  while (b64.length % 4) b64 += "=";
+  const bin = atob(b64);
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+async function loadShareHash() {
   if (!location.hash.startsWith("#code=")) return false;
   try {
-    let b64 = decodeURIComponent(location.hash.slice(6))
-      .replace(/-/g, "+")
-      .replace(/_/g, "/");
-    while (b64.length % 4) b64 += "=";
-    const bin = atob(b64);
-    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
-    importBuild(new TextDecoder().decode(bytes));
+    await importBuild(decodeShareCode(location.hash.slice(6)));
     return Boolean(state.rootId);
   } catch {
     return false;
@@ -158,15 +206,14 @@ function zoomAt(clientX, clientY, factor) {
   const rect = viewport.getBoundingClientRect();
   const px = clientX - rect.left;
   const py = clientY - rect.top;
-
   const nextScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, state.cam.scale * factor));
   const ratio = nextScale / state.cam.scale;
-
   state.cam.x = px - (px - state.cam.x) * ratio;
   state.cam.y = py - (py - state.cam.y) * ratio;
   state.cam.scale = nextScale;
   applyCamera();
 }
+
 function innerClassName(node) {
   const entry = state.perks?.class?.[node.perk];
   return entry?.inner || node.perk;
@@ -179,6 +226,18 @@ function findRootByInner(inner) {
   return null;
 }
 
+function getPerkInfo(node) {
+  if (!node || !node.perk) return null;
+  const cat = (node.category || "").toLowerCase();
+  return (
+    state.perks?.[cat]?.[node.perk] ||
+    state.perks?.[node.category]?.[node.perk] ||
+    state.perks?.minor?.[node.perk] ||
+    state.perks?.major?.[node.perk] ||
+    null
+  );
+}
+
 function getBuildStats() {
   let points = 0;
   let weapons = 0;
@@ -189,17 +248,24 @@ function getBuildStats() {
     const node = state.nodes[id];
     if (!node) continue;
     if (id !== state.rootId) points += 1;
-    if (node.category === "mastery" || node.category === "weapon") weapons += 1;
-    if (node.perk === "Combat Mastery") hasCombatMastery = true;
-    if (node.nodeType === "class") classes.push(innerClassName(node));
+    if (state.mode === "legacy") {
+      if (isWeaponMastery(node)) weapons += 1;
+      if (node.perk === "Combat Mastery") hasCombatMastery = true;
+      if (node.nodeType === "class") classes.push(innerClassName(node));
+    }
   }
 
-  let classTitle = "Click a starting class";
-  if (classes.length === 1) {
-    classTitle = classes[0];
-  } else if (classes.length >= 2) {
-    const [a, b] = classes;
-    classTitle = CLASS_MAP[`${a}+${b}`] || CLASS_MAP[`${b}+${a}`] || `${a} / ${b}`;
+  let classTitle =
+    state.mode === "fc"
+      ? state.startPerk || "Pick a starting perk"
+      : "Click a starting class";
+
+  if (state.mode === "legacy") {
+    if (classes.length === 1) classTitle = classes[0];
+    else if (classes.length >= 2) {
+      const [a, b] = classes;
+      classTitle = CLASS_MAP[`${a}+${b}`] || CLASS_MAP[`${b}+${a}`] || `${a} / ${b}`;
+    }
   }
 
   return {
@@ -216,36 +282,46 @@ function positionTooltip(clientX, clientY) {
   const rect = tooltipEl.getBoundingClientRect();
   let left = clientX + 14;
   let top = clientY + 14;
-
-  if (left + rect.width + pad > window.innerWidth) {
-    left = clientX - rect.width - 14;
-  }
-  if (top + rect.height + pad > window.innerHeight) {
-    top = clientY - rect.height - 14;
-  }
-
+  if (left + rect.width + pad > window.innerWidth) left = clientX - rect.width - 14;
+  if (top + rect.height + pad > window.innerHeight) top = clientY - rect.height - 14;
   tooltipEl.style.left = `${Math.max(pad, left)}px`;
   tooltipEl.style.top = `${Math.max(pad, top)}px`;
 }
 
 function showTooltip(id, clientX, clientY) {
   const node = state.nodes[id];
-  const info = node && state.perks?.[node.category]?.[node.perk];
+  const info = getPerkInfo(node);
   if (!info) {
     tooltipEl.hidden = true;
     return;
   }
 
+  hoveredTargetId = id;
   const stats = getBuildStats();
   const isSel = state.selected.has(id);
-  const isClass = node.nodeType === "class";
+  const isClass = state.mode === "legacy" && node.nodeType === "class";
 
   ttName.textContent = node.perk;
-  ttDesc.textContent = Array.isArray(info.desc) ? info.desc.join("\n") : "";
-  ttAffects.textContent =
-    Array.isArray(info.affects) && info.affects.length
-      ? `Affects: ${info.affects.join(", ")}`
-      : "";
+  if (Array.isArray(info.desc)) {
+    ttDesc.textContent = info.desc.join("\n");
+  } else {
+    ttDesc.textContent = info.desc || info.description || "";
+  }
+
+  if (Array.isArray(info.affects) && info.affects.length) {
+    ttAffects.textContent = `Affects: ${info.affects.join(", ")}`;
+  } else if (info.rankBonuses) {
+    const ranks = Object.keys(info.rankBonuses).sort((a, b) => Number(a) - Number(b));
+    ttAffects.textContent = ranks
+      .map((r) => `Rank ${r}: ${info.rankBonuses[r]}`)
+      .join("\n");
+  } else {
+    ttAffects.textContent = "";
+  }
+
+  ttWiki.textContent = info.wiki
+    ? "Press T to view detailed information about this perk."
+    : "";
 
   ttCantTake.textContent =
     !state.cares && !isSel && isClass && stats.classCount >= 2
@@ -261,12 +337,12 @@ function showTooltip(id, clientX, clientY) {
 }
 
 function hideTooltip() {
+  hoveredTargetId = null;
   tooltipEl.hidden = true;
 }
 
 function findShortestPath(targetId) {
   if (!state.rootId) return null;
-
   const queue = [...state.selected];
   const visited = new Set(state.selected);
   const parent = new Map();
@@ -282,7 +358,6 @@ function findShortestPath(targetId) {
       }
       return path;
     }
-
     for (const nxt of state.adj[curr] || []) {
       if (!visited.has(nxt)) {
         visited.add(nxt);
@@ -291,13 +366,11 @@ function findShortestPath(targetId) {
       }
     }
   }
-
   return null;
 }
 
 function canRemoveNode(removeId) {
-  if (removeId === state.rootId) return false;
-
+  if (!state.rootId || removeId === state.rootId) return false;
   const remaining = state.selected.size - 1;
   const visited = new Set([state.rootId]);
   const queue = [state.rootId];
@@ -313,9 +386,36 @@ function canRemoveNode(removeId) {
       }
     }
   }
-
   return reached === remaining;
 }
+
+function countCombatBelowRank(selectedSet, targetRank) {
+  let count = 0;
+  const combatMap = state.perks?.combat || {};
+  for (const id of selectedSet) {
+    const entry = combatMap[id];
+    if (entry && entry.rank < targetRank) count += 1;
+  }
+  return count;
+}
+
+function cascadePruneCombat(selectedSet) {
+  if (state.cares) return;
+  const combatMap = state.perks?.combat || {};
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const id of [...selectedSet]) {
+      const entry = combatMap[id];
+      const req = entry ? (entry.rank - 1) * 2 : 0;
+      if (!entry || countCombatBelowRank(selectedSet, entry.rank) < req) {
+        selectedSet.delete(id);
+        changed = true;
+      }
+    }
+  }
+}
+
 function compressRanges(selectedSet) {
   const nums = [];
   for (const id of selectedSet) {
@@ -344,9 +444,7 @@ function expandRanges(sel = []) {
       const a = Number(item[0]);
       const b = item.length > 1 ? Number(item[1]) : a;
       if (!Number.isNaN(a) && !Number.isNaN(b)) {
-        for (let n = Math.min(a, b); n <= Math.max(a, b); n++) {
-          out.add(`node_${n}`);
-        }
+        for (let n = Math.min(a, b); n <= Math.max(a, b); n++) out.add(`node_${n}`);
       }
     } else if (typeof item === "number") {
       out.add(`node_${item}`);
@@ -356,6 +454,16 @@ function expandRanges(sel = []) {
 }
 
 function exportBuild() {
+  if (state.mode === "fc") {
+    return JSON.stringify({
+      ver: 1,
+      mode: "fc",
+      startPerk: state.startPerk,
+      cares: state.cares,
+      sel: compressRanges(state.selected),
+      combat: [...state.combatSelected].sort(),
+    });
+  }
   return JSON.stringify({
     ver: 1,
     mode: "legacy",
@@ -366,8 +474,84 @@ function exportBuild() {
   });
 }
 
-function importBuild(raw) {
-  const data = JSON.parse(raw);
+async function importBuild(raw) {
+  let trimmed = raw.trim();
+  if (!trimmed.startsWith("{")) {
+    const codeMatch = trimmed.match(/[?&]code=([A-Za-z0-9\-_=]+)/);
+    trimmed = decodeShareCode(codeMatch ? codeMatch[1] : trimmed);
+  }
+  const data = JSON.parse(trimmed);
+  const targetMode = data.mode === "fc" ? "fc" : "legacy";
+  if (state.mode !== targetMode) {
+    await switchMode(targetMode, true);
+  }
+
+  const cares = Boolean(data.cares);
+
+  if (targetMode === "fc") {
+    const rootId = state.fcStartPerks[data.startPerk];
+    if (!rootId || !state.nodes[rootId]) {
+      throw new Error(`Unknown startPerk: ${data.startPerk}`);
+    }
+
+    const nextSelected = new Set([rootId]);
+    for (const id of expandRanges(data.sel)) {
+      if (state.nodes[id]) nextSelected.add(id);
+    }
+
+    if (!cares) {
+      const spent = nextSelected.size - 1;
+      if (spent > state.fcMaxPoints) {
+        throw new Error(`Build exceeds cap (${spent}/${state.fcMaxPoints} pts)`);
+      }
+      const visited = new Set([rootId]);
+      const queue = [rootId];
+      for (let head = 0; head < queue.length; head++) {
+        const curr = queue[head];
+        for (const nxt of state.adj[curr] || []) {
+          if (nextSelected.has(nxt) && !visited.has(nxt)) {
+            visited.add(nxt);
+            queue.push(nxt);
+          }
+        }
+      }
+      const orphans = nextSelected.size - visited.size;
+      if (orphans > 0) throw new Error(`${orphans} disconnected (orphan) node(s)`);
+    }
+
+    const nextCombat = new Set();
+    const combatMap = state.perks?.combat || {};
+    for (const id of data.combat || []) {
+      if (combatMap[id]) nextCombat.add(id);
+    }
+
+    if (!cares) {
+      if (nextCombat.size > state.combatMaxPoints) {
+        throw new Error(`Combat Training exceeds cap (${nextCombat.size}/${state.combatMaxPoints})`);
+      }
+      for (const id of nextCombat) {
+        const entry = combatMap[id];
+        for (const conflictId of entry.excludes || []) {
+          if (nextCombat.has(conflictId)) {
+            throw new Error(`Conflicting trainings: ${entry.name} & ${combatMap[conflictId].name}`);
+          }
+        }
+        const req = (entry.rank - 1) * 2;
+        if (countCombatBelowRank(nextCombat, entry.rank) < req) {
+          throw new Error(`${entry.name} requires ${req} picks in lower ranks`);
+        }
+      }
+    }
+
+    state.cares = cares;
+    state.startPerk = data.startPerk;
+    state.rootId = rootId;
+    state.selected = nextSelected;
+    state.combatSelected = nextCombat;
+    refreshVisuals();
+    return;
+  }
+
   const rootId = findRootByInner(data.startClass);
   if (!rootId) throw new Error(`Unknown startClass: ${data.startClass}`);
 
@@ -376,15 +560,12 @@ function importBuild(raw) {
     if (state.nodes[id]) nextSelected.add(id);
   }
 
-  const cares = Boolean(data.cares);
   const legends = Boolean(data.legends);
 
   if (!cares) {
     const spent = nextSelected.size - 1;
     const cap = legends ? 99 : 74;
-    if (spent > cap) {
-      throw new Error(`Build exceeds cap (${spent}/${cap} pts)`);
-    }
+    if (spent > cap) throw new Error(`Build exceeds cap (${spent}/${cap} pts)`);
 
     const visited = new Set([rootId]);
     const queue = [rootId];
@@ -400,11 +581,8 @@ function importBuild(raw) {
           classes += 1;
           if (innerClassName(node) === "Mercenary") hasMercenary = true;
         }
-        if (node.category === "mastery" || node.category === "weapon") {
-          weapons += 1;
-        }
+        if (isWeaponMastery(node)) weapons += 1;
       }
-
       for (const nxt of state.adj[curr] || []) {
         if (nextSelected.has(nxt) && !visited.has(nxt)) {
           visited.add(nxt);
@@ -414,15 +592,9 @@ function importBuild(raw) {
     }
 
     const orphans = nextSelected.size - visited.size;
-    if (orphans > 0) {
-      throw new Error(`${orphans} disconnected (orphan) node(s)`);
-    }
-    if (classes > 2) {
-      throw new Error("Cannot have more than 2 base classes");
-    }
-    if (weapons > (hasMercenary ? 2 : 1)) {
-      throw new Error("Weapon Mastery limit exceeded");
-    }
+    if (orphans > 0) throw new Error(`${orphans} disconnected (orphan) node(s)`);
+    if (classes > 2) throw new Error("Cannot have more than 2 base classes");
+    if (weapons > (hasMercenary ? 2 : 1)) throw new Error("Weapon Mastery limit exceeded");
   }
 
   state.legends = legends;
@@ -441,34 +613,39 @@ function refreshVisuals(note = "") {
     }
   }
 
+  const fcRoots = new Set(Object.values(state.fcStartPerks));
+
   for (const [id, btn] of nodeButtons) {
     const node = state.nodes[id];
     const isSel = state.selected.has(id);
     const isAvail =
-      available.has(id) || (!state.rootId && node.nodeType === "class");
-  
+      available.has(id) ||
+      (!state.rootId &&
+        ((state.mode === "legacy" && node.nodeType === "class") ||
+          (state.mode === "fc" && fcRoots.has(id))));
+
     btn.style.outline = "none";
     btn.style.filter = "none";
     btn.style.background = "#1c1d21";
-  
+
     const img = btn.querySelector("img");
     if (!img) continue;
-  
+
     const match = nodeMatchesFilter(node);
-        if (match === true) {
-          btn.style.boxShadow = `0 0 0 3px ${COLOR.filterMatch}`;
-          img.style.filter = "none";
-        } else if (match === false) {
-          btn.style.boxShadow = "none";
-          img.style.filter = "grayscale(1) brightness(0.24)";
-        } else {
-          btn.style.boxShadow = "none";
-          img.style.filter = isSel
-            ? "none"
-            : isAvail
-            ? "grayscale(1) brightness(0.62)"
-            : "grayscale(1) brightness(0.36)";
-      }
+    if (match === true) {
+      btn.style.boxShadow = `0 0 0 3px ${COLOR.filterMatch}`;
+      img.style.filter = "none";
+    } else if (match === false) {
+      btn.style.boxShadow = "none";
+      img.style.filter = "grayscale(1) brightness(0.24)";
+    } else {
+      btn.style.boxShadow = "none";
+      img.style.filter = isSel
+        ? "none"
+        : isAvail
+        ? "grayscale(1) brightness(0.62)"
+        : "grayscale(1) brightness(0.36)";
+    }
   }
 
   for (const edge of edgeLines) {
@@ -496,6 +673,7 @@ function refreshVisuals(note = "") {
       ? "No perk points left"
       : `${maxPoints() - stats.points} perk points left`;
   }
+
   if (filterCount) {
     let active = false;
     let hits = 0;
@@ -513,6 +691,7 @@ function refreshVisuals(note = "") {
 
 function respecBuild() {
   state.selected = state.rootId ? new Set([state.rootId]) : new Set();
+  if (state.mode === "fc") state.combatSelected.clear();
   refreshVisuals();
   clearTouchInspect();
 }
@@ -521,20 +700,34 @@ function setStartingClass(inner) {
   const rootId = findRootByInner(inner);
   if (!rootId) {
     refreshVisuals(`Unknown class: ${inner}`);
-    clearTouchInspect()
+    clearTouchInspect();
     return;
   }
-
   state.rootId = rootId;
   state.startClass = inner;
   state.selected = new Set([rootId]);
   masteryOrder.length = 0;
   refreshVisuals();
-  clearTouchInspect()
+  clearTouchInspect();
 }
 
-function openStartClassModal() {
-  modalTitle.textContent = "Starting Class";
+function setStartingPerk(perkName) {
+  const rootId = state.fcStartPerks[perkName];
+  if (!rootId || !state.nodes[rootId]) {
+    refreshVisuals(`Unknown perk: ${perkName}`);
+    clearTouchInspect();
+    return;
+  }
+  state.rootId = rootId;
+  state.startPerk = perkName;
+  state.selected = new Set([rootId]);
+  refreshVisuals();
+  clearTouchInspect();
+}
+
+function openStartModal() {
+  modalCard.classList.remove("wide-card");
+  modalTitle.textContent = state.mode === "fc" ? "Starting Perk" : "Starting Class";
   modalBody.innerHTML = "";
 
   const grid = document.createElement("div");
@@ -542,17 +735,22 @@ function openStartClassModal() {
   grid.style.gridTemplateColumns = "1fr 1fr";
   grid.style.gap = "8px";
 
-  for (const name of STARTING_CLASSES) {
+  const choices =
+    state.mode === "fc" ? Object.keys(state.fcStartPerks) : STARTING_CLASSES;
+
+  for (const name of choices) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "hud-btn";
     btn.textContent = name;
-    if (state.startClass === name) {
-      btn.style.background = "rgb(16, 106, 191)";
-    }
+    const isCurrent =
+      state.mode === "fc" ? state.startPerk === name : state.startClass === name;
+    if (isCurrent) btn.style.background = "rgb(16, 106, 191)";
     btn.addEventListener("click", () => {
-      if (state.startClass !== name || !state.rootId) {
-        setStartingClass(name);
+      if (state.mode === "fc") {
+        if (state.startPerk !== name || !state.rootId) setStartingPerk(name);
+      } else {
+        if (state.startClass !== name || !state.rootId) setStartingClass(name);
       }
       modalEl.hidden = true;
     });
@@ -563,53 +761,298 @@ function openStartClassModal() {
   modalEl.hidden = false;
 }
 
-function syncMasteryOrder() {
-  for (let i = masteryOrder.length - 1; i >= 0; i--) {
-    if (!state.selected.has(masteryOrder[i])) masteryOrder.splice(i, 1);
-  }
-  for (const id of state.selected) {
-    if (isWeaponMastery(state.nodes[id]) && !masteryOrder.includes(id)) {
-      masteryOrder.push(id);
+function openCombatModal() {
+  if (state.mode !== "fc") return;
+  modalCard.classList.add("wide-card");
+  modalTitle.textContent = "Combat Training";
+  modalBody.innerHTML = "";
+
+  const combatMap = state.perks?.combat || {};
+  const header = document.createElement("div");
+  header.className = "ct-header";
+
+  const ptsLbl = document.createElement("div");
+  const respecCtBtn = document.createElement("button");
+  respecCtBtn.type = "button";
+  respecCtBtn.className = "hud-btn";
+  respecCtBtn.style.fontSize = "13px";
+  respecCtBtn.textContent = "Reset Combat";
+
+  header.append(ptsLbl, respecCtBtn);
+
+  const rowsWrap = document.createElement("div");
+  rowsWrap.className = "ct-rows";
+
+  const slotButtons = new Map();
+
+  const updateCombatModalUI = () => {
+    const used = state.combatSelected.size;
+    ptsLbl.textContent = state.cares
+      ? `${used} combat pts (:3)`
+      : used >= state.combatMaxPoints
+      ? "No combat points left"
+      : `${state.combatMaxPoints - used} combat points left`;
+
+    for (const [id, btn] of slotButtons) {
+      const entry = combatMap[id];
+      const req = (entry.rank - 1) * 2;
+      const meetsGate =
+        state.cares || countCombatBelowRank(state.combatSelected, entry.rank) >= req;
+      btn.classList.remove("selected", "available", "locked");
+      if (state.combatSelected.has(id)) btn.classList.add("selected");
+      else if (meetsGate) btn.classList.add("available");
+      else btn.classList.add("locked");
     }
-  }
-}
+    saveAutosave();
+  };
 
-function pruneOrphans() {
-  if (!state.rootId || !state.selected.has(state.rootId)) {
-    state.selected.clear();
-    masteryOrder.length = 0;
-    return;
-  }
+  for (let rank = 4; rank >= 1; rank--) {
+    const items = Object.entries(combatMap)
+      .filter(([, e]) => e.rank === rank)
+      .sort((a, b) => (a[1].col || 0) - (b[1].col || 0));
 
-  const keep = new Set([state.rootId]);
-  const queue = [state.rootId];
+    const row = document.createElement("div");
+    row.className = "ct-row";
 
-  for (let head = 0; head < queue.length; head++) {
-    const curr = queue[head];
-    for (const nxt of state.adj[curr] || []) {
-      if (state.selected.has(nxt) && !keep.has(nxt)) {
-        keep.add(nxt);
-        queue.push(nxt);
+    const badge = document.createElement("div");
+    badge.className = "ct-rank-badge";
+    badge.textContent = `Rank ${rank}`;
+    row.appendChild(badge);
+
+    items.forEach(([id, entry], idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ct-slot";
+
+      const img = document.createElement("img");
+      img.src = iconUrl(entry.name, "fc");
+      img.alt = entry.name;
+      btn.appendChild(img);
+
+      btn.addEventListener("pointerenter", (e) => {
+        if (e.pointerType !== "mouse") return;
+        hoveredTargetId = id;
+        const req = (entry.rank - 1) * 2;
+        const meetsGate =
+          state.cares || countCombatBelowRank(state.combatSelected, entry.rank) >= req;
+        ttName.textContent = entry.name;
+        ttDesc.textContent = entry.description || "";
+        ttAffects.textContent = "";
+        ttWiki.textContent = entry.wiki
+          ? "Press T to view detailed information about this perk."
+          : "";
+        ttCantTake.textContent = !meetsGate
+          ? `Requires ${req} picks in lower ranks.`
+          : "";
+        ttNoPerk.textContent = "";
+        tooltipEl.hidden = false;
+        positionTooltip(e.clientX, e.clientY);
+      });
+      btn.addEventListener("pointermove", (e) => {
+        if (e.pointerType === "mouse" && !tooltipEl.hidden) positionTooltip(e.clientX, e.clientY);
+      });
+      btn.addEventListener("pointerleave", hideTooltip);
+
+      btn.addEventListener("click", () => {
+        if (state.combatSelected.has(id)) {
+          state.combatSelected.delete(id);
+          cascadePruneCombat(state.combatSelected);
+        } else {
+          const req = (entry.rank - 1) * 2;
+          if (!state.cares && countCombatBelowRank(state.combatSelected, entry.rank) < req) {
+            return;
+          }
+          if (!state.cares) {
+            for (const conflictId of entry.excludes || []) {
+              state.combatSelected.delete(conflictId);
+            }
+          }
+          if (!state.cares && state.combatSelected.size >= state.combatMaxPoints) {
+            ttNoPerk.textContent = `Combat Training cap reached (${state.combatMaxPoints})`;
+            return;
+          }
+          state.combatSelected.add(id);
+          cascadePruneCombat(state.combatSelected);
+        }
+        updateCombatModalUI();
+      });
+
+      row.appendChild(btn);
+      slotButtons.set(id, btn);
+
+      const next = items[idx + 1];
+      if (next && (entry.excludes || []).includes(next[0])) {
+        const xMark = document.createElement("span");
+        xMark.className = "ct-x";
+        xMark.textContent = "X";
+        row.appendChild(xMark);
       }
-    }
+    });
+
+    rowsWrap.appendChild(row);
   }
 
-  state.selected = keep;
-  syncMasteryOrder();
+  respecCtBtn.addEventListener("click", () => {
+    state.combatSelected.clear();
+    updateCombatModalUI();
+  });
+
+  updateCombatModalUI();
+  modalBody.append(header, rowsWrap);
+  modalEl.hidden = false;
 }
 
-function toggleCinematicMode(input = lastPointerType) {
-  const hide = !bottomHudEl.hidden;
-  bottomHudEl.hidden = hide;
-  if (cinematicNotice) {
-    cinematicNotice.textContent =
-      input === "touch"
-        ? "YOU ARE IN CINEMATIC MODE, TAP SOMEWHERE EMPTY FOUR TIMES IN QUICK SUCCESSION TO EXIT"
-        : "YOU ARE IN CINEMATIC MODE, PRESS F2 OR X TO EXIT";
-    cinematicNotice.hidden = !hide;
+function renderWikiRichText(raw) {
+  let html = String(raw || "").replace(/<br\s*\/?>/gi, "\n");
+  html = html.replace(/\^img="([^"]+)"\^/g, (_, token) => {
+    const src = iconUrl(token, state.mode);
+    return `<span class="wiki-inline-badge"><img src="${src}" alt="${token}" /></span>`;
+  });
+  return html;
+}
+
+function openWikiDrawer(targetId) {
+  let title = "";
+  let wiki = null;
+
+  if (state.nodes[targetId]) {
+    const node = state.nodes[targetId];
+    title = node.perk;
+    wiki = getPerkInfo(node)?.wiki;
+  } else if (state.mode === "fc" && state.perks?.combat?.[targetId]) {
+    const entry = state.perks.combat[targetId];
+    title = entry.name;
+    wiki = entry.wiki;
   }
-  if (hide && filterPop) filterPop.hidden = true;
-  clearTouchInspect();
+
+  if (!wiki) return;
+
+  wikiTitle.textContent = title;
+  wikiScroll.innerHTML = "";
+
+  if (wiki.desc) {
+    const descEl = document.createElement("div");
+    descEl.className = "wiki-desc";
+    descEl.innerHTML = renderWikiRichText(wiki.desc);
+    wikiScroll.appendChild(descEl);
+  }
+
+  const sections = Object.entries(wiki.details || {}).sort(
+    (a, b) => (a[1].order || 99) - (b[1].order || 99)
+  );
+
+  for (const [secName, sec] of sections) {
+    const secEl = document.createElement("div");
+    secEl.className = "wiki-section";
+
+    const h3 = document.createElement("div");
+    h3.className = "wiki-sec-title";
+    h3.textContent = secName;
+    secEl.appendChild(h3);
+
+    const overviewText = sec.overview || sec.desc;
+    if (overviewText) {
+      const ov = document.createElement("div");
+      ov.innerHTML = renderWikiRichText(overviewText);
+      secEl.appendChild(ov);
+    }
+
+    const tbl = sec.table || sec;
+    if (Array.isArray(tbl.tableDetails) && Array.isArray(tbl.tableContains)) {
+      const table = document.createElement("table");
+      table.className = "wiki-table";
+
+      if (Array.isArray(tbl.tableWidths)) {
+        const colgroup = document.createElement("colgroup");
+        for (const w of tbl.tableWidths) {
+          const col = document.createElement("col");
+          col.style.width = `${w * 100}%`;
+          colgroup.appendChild(col);
+        }
+        table.appendChild(colgroup);
+      }
+
+      const thead = document.createElement("thead");
+      const trHead = document.createElement("tr");
+      for (const h of tbl.tableDetails) {
+        const th = document.createElement("th");
+        th.innerHTML = renderWikiRichText(h);
+        trHead.appendChild(th);
+      }
+      thead.appendChild(trHead);
+      table.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+      for (const rowCells of tbl.tableContains) {
+        const tr = document.createElement("tr");
+        for (let c = 0; c < tbl.tableDetails.length; c++) {
+          const td = document.createElement("td");
+          td.innerHTML = renderWikiRichText(rowCells[c] ?? "");
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+      table.appendChild(tbody);
+      secEl.appendChild(table);
+    }
+
+    for (const item of sec.list || []) {
+      const m = /^(\s*)(.*)$/.exec(item);
+      const level = Math.min(2, m[1].length);
+      const bullet = level === 0 ? "• " : level === 1 ? "◦ " : "▪ ";
+      const p = document.createElement("p");
+      p.className = `wiki-bullet lvl-${level}`;
+      p.innerHTML = bullet + renderWikiRichText(m[2]);
+      secEl.appendChild(p);
+    }
+
+    wikiScroll.appendChild(secEl);
+  }
+
+  wikiDrawer.hidden = false;
+}
+
+function syncFilterButtons() {
+  filterCats.clear();
+  filterCatsEl.innerHTML = "";
+  const cats =
+    state.mode === "fc"
+      ? [
+          ["minor", "Minor"],
+          ["major", "Major"],
+        ]
+      : [
+          ["weapon", "Weapon"],
+          ["class", "Class"],
+          ["unique", "Unique"],
+        ];
+
+  for (const [key, label] of cats) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "hud-btn filter-cat";
+    btn.dataset.cat = key;
+    btn.textContent = label;
+    btn.addEventListener("click", () => {
+      if (filterCats.has(key)) filterCats.delete(key);
+      else filterCats.add(key);
+      btn.classList.toggle("active", filterCats.has(key));
+      refreshVisuals();
+    });
+    filterCatsEl.appendChild(btn);
+  }
+
+  const clearBtn = document.createElement("button");
+  clearBtn.type = "button";
+  clearBtn.className = "hud-btn";
+  clearBtn.textContent = "Clear";
+  clearBtn.addEventListener("click", () => {
+    filterInput.value = "";
+    filterCats.clear();
+    for (const b of filterCatsEl.querySelectorAll(".filter-cat")) b.classList.remove("active");
+    refreshVisuals();
+  });
+  filterCatsEl.appendChild(clearBtn);
 }
 
 function nodeMatchesFilter(node) {
@@ -622,65 +1065,84 @@ function nodeMatchesFilter(node) {
 
   const perk = (node.perk || "").toLowerCase();
   const cat = (node.category || "").toLowerCase();
-  const info = state.perks?.[node.category]?.[node.perk];
-  const affects = Array.isArray(info?.affects)
-    ? info.affects.join(" ").toLowerCase()
-    : "";
+  const info = getPerkInfo(node);
+  const affects = Array.isArray(info?.affects) ? info.affects.join(" ").toLowerCase() : "";
 
   let catHit = true;
   if (filterCats.size > 0) {
-    catHit =
-      (filterCats.has("weapon") && (cat === "weapon" || cat === "mastery")) ||
-      (filterCats.has("class") && (node.nodeType === "class" || cat === "class")) ||
-      (filterCats.has("unique") && (cat === "unique" || cat === "major"));
+    if (state.mode === "fc") {
+      catHit = filterCats.has(cat);
+    } else {
+      catHit =
+        (filterCats.has("weapon") && (cat === "weapon" || cat === "mastery")) ||
+        (filterCats.has("class") && (node.nodeType === "class" || cat === "class")) ||
+        (filterCats.has("unique") && (cat === "unique" || cat === "major"));
+    }
   }
 
   const termHit =
-    terms.length === 0 ||
-    terms.some((t) => perk.includes(t) || affects.includes(t));
+    terms.length === 0 || terms.some((t) => perk.includes(t) || affects.includes(t));
 
   return catHit && termHit;
 }
 
 function openSettingsModal() {
+  modalCard.classList.remove("wide-card");
   modalTitle.textContent = "Settings";
   modalBody.innerHTML = "";
+
+  const modeBtn = document.createElement("button");
+  modeBtn.type = "button";
+  modeBtn.className = "hud-btn";
+  modeBtn.textContent = `Mode: ${state.mode === "fc" ? "Freelancer's Cut" : "Legacy"}`;
+  modeBtn.addEventListener("click", async () => {
+    modalEl.hidden = true;
+    await switchMode(state.mode === "legacy" ? "fc" : "legacy");
+  });
 
   const startBtn = document.createElement("button");
   startBtn.type = "button";
   startBtn.className = "hud-btn";
-  startBtn.textContent = `Starting Class: ${state.startClass || "None"}`;
-  startBtn.addEventListener("click", openStartClassModal);
+  startBtn.textContent =
+    state.mode === "fc"
+      ? `Starting Perk: ${state.startPerk || "None"}`
+      : `Starting Class: ${state.startClass || "None"}`;
+  startBtn.addEventListener("click", openStartModal);
 
-  const legendsBtn = document.createElement("button");
-  legendsBtn.type = "button";
-  legendsBtn.className = "hud-btn";
-  const syncLegends = () => {
-    legendsBtn.textContent = `Legends Gamepass: ${state.legends ? "Yes" : "No"}`;
-  };
-  syncLegends();
+  modalBody.append(modeBtn, startBtn);
 
-  let armed = false;
-  legendsBtn.addEventListener("click", () => {
-    const stats = getBuildStats();
-    const needsWarn = state.legends && !state.cares && stats.points > 74;
-    if (!needsWarn || armed) {
-      armed = false;
-      state.legends = !state.legends;
-      if (!state.cares && getBuildStats().points > maxPoints()) respecBuild();
-      syncLegends();
-      refreshVisuals();
-    } else {
-      armed = true;
-      legendsBtn.textContent = "Clears build over 74 pts — click again";
-      setTimeout(() => {
-        if (armed) {
-          armed = false;
-          syncLegends();
-        }
-      }, 2500);
-    }
-  });
+  if (state.mode === "legacy") {
+    const legendsBtn = document.createElement("button");
+    legendsBtn.type = "button";
+    legendsBtn.className = "hud-btn";
+    const syncLegends = () => {
+      legendsBtn.textContent = `Legends Gamepass: ${state.legends ? "Yes" : "No"}`;
+    };
+    syncLegends();
+
+    let armed = false;
+    legendsBtn.addEventListener("click", () => {
+      const stats = getBuildStats();
+      const needsWarn = state.legends && !state.cares && stats.points > 74;
+      if (!needsWarn || armed) {
+        armed = false;
+        state.legends = !state.legends;
+        if (!state.cares && getBuildStats().points > maxPoints()) respecBuild();
+        syncLegends();
+        refreshVisuals();
+      } else {
+        armed = true;
+        legendsBtn.textContent = "Clears build over 74 pts — click again";
+        setTimeout(() => {
+          if (armed) {
+            armed = false;
+            syncLegends();
+          }
+        }, 2500);
+      }
+    });
+    modalBody.appendChild(legendsBtn);
+  }
 
   const caresBtn = document.createElement("button");
   caresBtn.type = "button";
@@ -695,16 +1157,17 @@ function openSettingsModal() {
     refreshVisuals();
   });
 
-  modalBody.append(startBtn, legendsBtn, caresBtn);
+  modalBody.appendChild(caresBtn);
   modalEl.hidden = false;
 }
 
 function openBuildModal() {
+  modalCard.classList.remove("wide-card");
   modalTitle.textContent = "Build Code";
   modalBody.innerHTML = "";
 
   const box = document.createElement("textarea");
-  box.placeholder = "Paste JSON build code here...";
+  box.placeholder = "Paste JSON build code or share link here...";
   const msg = document.createElement("div");
   msg.id = "modal-msg";
 
@@ -723,27 +1186,28 @@ function openBuildModal() {
   impBtn.type = "button";
   impBtn.className = "hud-btn";
   impBtn.textContent = "Import";
-  impBtn.addEventListener("click", () => {
+  impBtn.addEventListener("click", async () => {
     try {
-      importBuild(box.value);
+      await importBuild(box.value);
       modalEl.hidden = true;
     } catch (err) {
       msg.textContent = err.message;
     }
   });
 
-   const linkBtn = document.createElement("button");
+  const linkBtn = document.createElement("button");
   linkBtn.type = "button";
   linkBtn.className = "hud-btn";
   linkBtn.textContent = "Copy Link";
   linkBtn.addEventListener("click", async () => {
     if (!state.rootId) {
-      msg.textContent = "Pick a starting class first.";
+      msg.textContent =
+        state.mode === "fc" ? "Pick a starting perk first." : "Pick a starting class first.";
       return;
     }
     const url = `${SHARE_ORIGIN}?code=${encodeShareCode(exportBuild())}`;
     box.value = url;
-   try {
+    try {
       await navigator.clipboard.writeText(url);
       msg.textContent = "Link copied.";
     } catch {
@@ -757,11 +1221,160 @@ function openBuildModal() {
   modalEl.hidden = false;
 }
 
+function buildStatisticsText() {
+  if (!state.rootId) {
+    return state.mode === "fc" ? "No starting perk selected." : "No starting class selected.";
+  }
+
+  const minorCounts = new Map();
+  const majorCounts = new Map();
+
+  for (const id of state.selected) {
+    const node = state.nodes[id];
+    if (!node || !node.perk || (state.mode === "legacy" && node.nodeType === "class")) continue;
+    const cat = (node.category || "").toLowerCase();
+    if (cat === "minor" || (state.mode === "legacy" && state.perks?.minor?.[node.perk])) {
+      minorCounts.set(node.perk, (minorCounts.get(node.perk) || 0) + 1);
+    } else {
+      majorCounts.set(node.perk, (majorCounts.get(node.perk) || 0) + 1);
+    }
+  }
+
+  const stats = getBuildStats();
+  const header =
+    state.mode === "fc"
+      ? `Start: ${state.startPerk} | ${stats.points}/${maxPoints()} pts`
+      : `Class: ${stats.classTitle} | Level ${stats.points + 1} (${stats.points}/${maxPoints()} pts)`;
+
+  const lines = [header, ""];
+
+  const sortedMajors = [...majorCounts.keys()].sort();
+  if (sortedMajors.length) {
+    lines.push(state.mode === "fc" ? "— Major Perks —" : "— Major Perks & Masteries —");
+    for (const perk of sortedMajors) {
+      lines.push(state.mode === "fc" ? `${majorCounts.get(perk)}x ${perk}` : `• ${perk}`);
+    }
+    lines.push("");
+  }
+
+  const sortedMinors = [...minorCounts.keys()].sort();
+  if (sortedMinors.length) {
+    lines.push(state.mode === "fc" ? "— Minor Perks —" : "— Stacked Bonuses —");
+    for (const perk of sortedMinors) {
+      const count = minorCounts.get(perk);
+      if (state.mode === "fc") {
+        const fmt = FC_MINOR_TEMPLATES[perk];
+        lines.push(fmt ? `${count}x ${perk} - ${fmt(count)}` : `${count}x ${perk}`);
+      } else {
+        const info = state.perks?.minor?.[perk];
+        const fmt = LEGACY_MINOR_TEMPLATES[perk];
+        if (info && fmt) {
+          const v1 = count * (info.per || 0);
+          const v2 = count * (info.per2 || 0);
+          lines.push(`${count}x ${perk} - ${fmt(v1, v2)}`);
+        } else {
+          lines.push(`${count}x ${perk}`);
+        }
+      }
+    }
+  }
+
+  if (state.mode === "fc" && state.combatSelected.size > 0) {
+    const combatCounts = new Map();
+    const combatMap = state.perks?.combat || {};
+    for (const id of state.combatSelected) {
+      const entry = combatMap[id];
+      if (entry) combatCounts.set(entry.name, (combatCounts.get(entry.name) || 0) + 1);
+    }
+
+    const sortedCombat = [...combatCounts.keys()].sort();
+    lines.push("");
+    lines.push(`— Combat Training (${state.combatSelected.size}/${state.combatMaxPoints} pts) —`);
+    for (const name of sortedCombat) {
+      const count = combatCounts.get(name);
+      const fmt = COMBAT_TEMPLATES[name];
+      lines.push(count > 1 && fmt ? `${count}x ${name} - ${fmt(count)}` : `${count}x ${name}`);
+    }
+  }
+
+  return lines.join("\n");
+}
+
+function openStatsModal() {
+  modalCard.classList.remove("wide-card");
+  modalTitle.textContent = "Statistics";
+  modalBody.innerHTML = "";
+
+  const box = document.createElement("textarea");
+  box.readOnly = true;
+  box.style.minHeight = "280px";
+  box.value = buildStatisticsText();
+
+  const copyBtn = document.createElement("button");
+  copyBtn.type = "button";
+  copyBtn.className = "hud-btn";
+  copyBtn.textContent = "Copy";
+  copyBtn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(box.value);
+      copyBtn.textContent = "Copied";
+    } catch {
+      box.select();
+    }
+  });
+
+  modalBody.append(box, copyBtn);
+  modalEl.hidden = false;
+}
+
+function syncMasteryOrder() {
+  for (let i = masteryOrder.length - 1; i >= 0; i--) {
+    if (!state.selected.has(masteryOrder[i])) masteryOrder.splice(i, 1);
+  }
+  for (const id of state.selected) {
+    if (isWeaponMastery(state.nodes[id]) && !masteryOrder.includes(id)) masteryOrder.push(id);
+  }
+}
+
+function pruneOrphans() {
+  if (!state.rootId || !state.selected.has(state.rootId)) {
+    state.selected.clear();
+    masteryOrder.length = 0;
+    return;
+  }
+  const keep = new Set([state.rootId]);
+  const queue = [state.rootId];
+  for (let head = 0; head < queue.length; head++) {
+    const curr = queue[head];
+    for (const nxt of state.adj[curr] || []) {
+      if (state.selected.has(nxt) && !keep.has(nxt)) {
+        keep.add(nxt);
+        queue.push(nxt);
+      }
+    }
+  }
+  state.selected = keep;
+  syncMasteryOrder();
+}
+
 function onNodeClick(id) {
   const node = state.nodes[id];
   if (!node) return;
 
   if (!state.rootId) {
+    if (state.mode === "fc") {
+      const perkEntry = Object.entries(state.fcStartPerks).find(([, nid]) => nid === id);
+      if (!perkEntry) {
+        refreshVisuals("Pick a starting perk first");
+        return;
+      }
+      state.rootId = id;
+      state.startPerk = perkEntry[0];
+      state.selected.add(id);
+      refreshVisuals();
+      return;
+    }
+
     if (node.nodeType !== "class") {
       refreshVisuals("Pick a starting class first");
       return;
@@ -780,22 +1393,23 @@ function onNodeClick(id) {
     }
 
     const removingMerc =
-      node.nodeType === "class" && innerClassName(node) === "Mercenary";
+      state.mode === "legacy" && node.nodeType === "class" && innerClassName(node) === "Mercenary";
 
     if (id === state.rootId) {
       state.rootId = null;
-      state.startClass = "";
+      if (state.mode === "fc") state.startPerk = "";
+      else state.startClass = "";
     }
 
     state.selected.delete(id);
-    syncMasteryOrder();
-
-    if (!state.cares && removingMerc) {
-      while (masteryOrder.length > 1) {
-        const newestMastery = masteryOrder.pop();
-        state.selected.delete(newestMastery);
+    if (state.mode === "legacy") {
+      syncMasteryOrder();
+      if (!state.cares && removingMerc) {
+        while (masteryOrder.length > 1) {
+          state.selected.delete(masteryOrder.pop());
+        }
+        pruneOrphans();
       }
-      pruneOrphans();
     }
 
     refreshVisuals();
@@ -810,58 +1424,49 @@ function onNodeClick(id) {
     refreshVisuals(`Need ${path.length} pts (${maxPoints() - stats.points} left)`);
     return;
   }
-  
 
-  let newWeapons = 0;
-  let newClasses = 0;
-  let addsMercenary = false;
-  for (const stepId of path) {
-    const step = state.nodes[stepId];
-    if (!step) continue;
-    if (isWeaponMastery(step)) newWeapons += 1;
-    if (step.nodeType === "class") {
-      newClasses += 1;
-      if (innerClassName(step) === "Mercenary") addsMercenary = true;
+  if (state.mode === "legacy") {
+    let newWeapons = 0;
+    let newClasses = 0;
+    let addsMercenary = false;
+    for (const stepId of path) {
+      const step = state.nodes[stepId];
+      if (!step) continue;
+      if (isWeaponMastery(step)) newWeapons += 1;
+      if (step.nodeType === "class") {
+        newClasses += 1;
+        if (innerClassName(step) === "Mercenary") addsMercenary = true;
+      }
     }
-  }
 
-  const effectiveMaxWeapons = addsMercenary ? 2 : stats.maxWeapons;
-
-  if (!state.cares && stats.classCount + newClasses > 2) {
-    refreshVisuals(`${stats.classTitle}s cannot take this perk`);
-    return;
-  }
-  if (!state.cares && stats.weapons + newWeapons > effectiveMaxWeapons) {
-    refreshVisuals("Weapon Mastery limit reached");
-    return;
+    const effectiveMaxWeapons = addsMercenary ? 2 : stats.maxWeapons;
+    if (!state.cares && stats.classCount + newClasses > 2) {
+      refreshVisuals(`${stats.classTitle}s cannot take this perk`);
+      return;
+    }
+    if (!state.cares && stats.weapons + newWeapons > effectiveMaxWeapons) {
+      refreshVisuals("Weapon Mastery limit reached");
+      return;
+    }
   }
 
   for (const stepId of path) state.selected.add(stepId);
-  syncMasteryOrder();
+  if (state.mode === "legacy") syncMasteryOrder();
   refreshVisuals();
 }
 
-function saveAutosave() {
-  try {
-    if (!state.rootId) {
-      localStorage.removeItem(AUTOSAVE_KEY);
-      return;
-    }
-    localStorage.setItem(AUTOSAVE_KEY, exportBuild());
-  } catch {
+function toggleCinematicMode(input = lastPointerType) {
+  const hide = !bottomHudEl.hidden;
+  bottomHudEl.hidden = hide;
+  if (cinematicNotice) {
+    cinematicNotice.textContent =
+      input === "touch"
+        ? "YOU ARE IN CINEMATIC MODE, TAP SOMEWHERE EMPTY FOUR TIMES IN QUICK SUCCESSION TO EXIT"
+        : "YOU ARE IN CINEMATIC MODE, PRESS F2 OR X TO EXIT";
+    cinematicNotice.hidden = !hide;
   }
-}
-
-function loadAutosave() {
-  try {
-    const raw = localStorage.getItem(AUTOSAVE_KEY);
-    if (!raw) return false;
-    importBuild(raw);
-    return Boolean(state.rootId);
-  } catch {
-    localStorage.removeItem(AUTOSAVE_KEY);
-    return false;
-  }
+  if (hide && filterPop) filterPop.hidden = true;
+  clearTouchInspect();
 }
 
 function renderTree() {
@@ -903,7 +1508,7 @@ function renderTree() {
 
     if (node.perk) {
       const img = document.createElement("img");
-      img.src = iconUrl(node.perk);
+      img.src = iconUrl(node.perk, state.mode);
       img.alt = node.perk;
       img.draggable = false;
       btn.appendChild(img);
@@ -913,9 +1518,7 @@ function renderTree() {
       lastPointerType = e.pointerType || "mouse";
     });
     btn.addEventListener("pointerenter", (e) => {
-      if (canHover && e.pointerType === "mouse") {
-        showTooltip(id, e.clientX, e.clientY);
-      }
+      if (canHover && e.pointerType === "mouse") showTooltip(id, e.clientX, e.clientY);
     });
     btn.addEventListener("pointermove", (e) => {
       if (canHover && e.pointerType === "mouse" && !tooltipEl.hidden) {
@@ -941,6 +1544,85 @@ function renderTree() {
   }
 }
 
+async function loadModeData(targetMode) {
+  if (cache[targetMode]) return cache[targetMode];
+  const [treeRes, perksRes] = await Promise.all([
+    fetch(`./data/${targetMode}-tree.json`),
+    fetch(`./data/${targetMode}-perks.json`),
+  ]);
+  if (!treeRes.ok) throw new Error(`${targetMode}-tree.json HTTP ${treeRes.status}`);
+  const tree = await treeRes.json();
+  const perks = perksRes.ok ? await perksRes.json() : {};
+  cache[targetMode] = { tree, perks };
+  return cache[targetMode];
+}
+
+async function switchMode(targetMode, skipStartPrompt = false) {
+  if (targetMode !== "legacy" && targetMode !== "fc") return;
+  const { tree, perks } = await loadModeData(targetMode);
+
+  state.mode = targetMode;
+  state.nodes = tree.nodes || {};
+  state.edges = tree.edges || [];
+  state.perks = perks;
+  if (tree.maxPoints) state.fcMaxPoints = tree.maxPoints;
+  if (tree.combatMaxPoints) state.combatMaxPoints = tree.combatMaxPoints;
+  if (tree.startPerks) state.fcStartPerks = tree.startPerks;
+
+  state.adj = {};
+  for (const id of Object.keys(state.nodes)) state.adj[id] = [];
+  for (const [a, b] of state.edges) {
+    if (state.adj[a] && state.adj[b]) {
+      state.adj[a].push(b);
+      state.adj[b].push(a);
+    }
+  }
+
+  state.rootId = null;
+  state.startClass = "";
+  state.startPerk = "";
+  state.selected.clear();
+  state.combatSelected.clear();
+  masteryOrder.length = 0;
+
+  wikiDrawer.hidden = true;
+  hideTooltip();
+  btnCombat.hidden = targetMode !== "fc";
+  syncFilterButtons();
+  renderTree();
+  fitCamera();
+  refreshVisuals();
+
+  if (!skipStartPrompt) {
+    openStartModal();
+  }
+}
+
+function saveAutosave() {
+  try {
+    if (!state.rootId) {
+      localStorage.removeItem(AUTOSAVE_KEY);
+      return;
+    }
+    localStorage.setItem(AUTOSAVE_KEY, exportBuild());
+  } catch {}
+}
+
+async function loadAutosave() {
+  try {
+    const raw = localStorage.getItem(AUTOSAVE_KEY);
+    if (!raw) return false;
+    await importBuild(raw);
+    return Boolean(state.rootId);
+  } catch {
+    localStorage.removeItem(AUTOSAVE_KEY);
+    return false;
+  }
+}
+
+const pointers = new Map();
+let lastPinchDist = null;
+
 function endPointer(e) {
   const wasTouch = e.pointerType === "touch";
   pointers.delete(e.pointerId);
@@ -951,7 +1633,6 @@ function endPointer(e) {
     touchDownOrigin = null;
     return;
   }
-
   touchDownOrigin = null;
   const now = performance.now();
   tapCount = now - lastTapAt <= QUAD_TAP_MS ? tapCount + 1 : 1;
@@ -963,9 +1644,6 @@ function endPointer(e) {
     toggleCinematicMode("touch");
   }
 }
-
-const pointers = new Map();
-let lastPinchDist = null;
 
 viewport.addEventListener("pointerdown", (e) => {
   if (e.target.closest(".node")) return;
@@ -1008,87 +1686,10 @@ viewport.addEventListener("pointermove", (e) => {
   } else if (pointers.size === 2) {
     const [p1, p2] = [...pointers.values()];
     const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-    if (lastPinchDist) {
-      zoomAt((p1.x + p2.x) / 2, (p1.y + p2.y) / 2, dist / lastPinchDist);
-    }
+    if (lastPinchDist) zoomAt((p1.x + p2.x) / 2, (p1.y + p2.y) / 2, dist / lastPinchDist);
     lastPinchDist = dist;
   }
 });
-
-function buildStatisticsText() {
-  if (!state.rootId) return "No starting class selected.";
-
-  const minorCounts = new Map();
-  const majors = new Set();
-
-  for (const id of state.selected) {
-    const node = state.nodes[id];
-    if (!node || !node.perk || node.nodeType === "class") continue;
-    if (node.category === "minor" || state.perks?.minor?.[node.perk]) {
-      minorCounts.set(node.perk, (minorCounts.get(node.perk) || 0) + 1);
-    } else {
-      majors.add(node.perk);
-    }
-  }
-
-  const stats = getBuildStats();
-  const lines = [
-    `Class: ${stats.classTitle} | Level ${stats.points + 1} (${stats.points}/${maxPoints()} pts)`,
-    "",
-  ];
-
-  const sortedMajors = [...majors].sort();
-  if (sortedMajors.length) {
-    lines.push("— Major Perks & Masteries —");
-    for (const perk of sortedMajors) lines.push(`• ${perk}`);
-    lines.push("");
-  }
-
-  const sortedMinors = [...minorCounts.keys()].sort();
-  if (sortedMinors.length) {
-    lines.push("— Stacked Bonuses —");
-    for (const perk of sortedMinors) {
-      const count = minorCounts.get(perk);
-      const info = state.perks?.minor?.[perk];
-      const fmt = MINOR_TEMPLATES[perk];
-      if (info && fmt) {
-        const v1 = count * (info.per || 0);
-        const v2 = count * (info.per2 || 0);
-        lines.push(`${count}x ${perk} - ${fmt(v1, v2)}`);
-      } else {
-        lines.push(`${count}x ${perk}`);
-      }
-    }
-  }
-
-  return lines.join("\n");
-}
-
-function openStatsModal() {
-  modalTitle.textContent = "Statistics";
-  modalBody.innerHTML = "";
-
-  const box = document.createElement("textarea");
-  box.readOnly = true;
-  box.style.minHeight = "280px";
-  box.value = buildStatisticsText();
-
-  const copyBtn = document.createElement("button");
-  copyBtn.type = "button";
-  copyBtn.className = "hud-btn";
-  copyBtn.textContent = "Copy";
-  copyBtn.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(box.value);
-      copyBtn.textContent = "Copied";
-    } catch {
-      box.select();
-    }
-  });
-
-  modalBody.append(box, copyBtn);
-  modalEl.hidden = false;
-}
 
 viewport.addEventListener("pointerup", endPointer);
 viewport.addEventListener("pointercancel", endPointer);
@@ -1108,36 +1709,21 @@ document.getElementById("modal-close").addEventListener("click", () => {
 modalEl.addEventListener("click", (e) => {
   if (e.target === modalEl) modalEl.hidden = true;
 });
+document.getElementById("wiki-close").addEventListener("click", () => {
+  wikiDrawer.hidden = true;
+});
 
 document.getElementById("btn-settings").addEventListener("click", openSettingsModal);
 document.getElementById("btn-build").addEventListener("click", openBuildModal);
+document.getElementById("btn-stats").addEventListener("click", openStatsModal);
 document.getElementById("btn-respec").addEventListener("click", respecBuild);
+btnCombat.addEventListener("click", openCombatModal);
 
 document.getElementById("btn-filter").addEventListener("click", () => {
   filterPop.hidden = !filterPop.hidden;
   if (!filterPop.hidden) filterInput.focus();
 });
-
 filterInput.addEventListener("input", () => refreshVisuals());
-
-for (const btn of document.querySelectorAll(".filter-cat")) {
-  btn.addEventListener("click", () => {
-    const cat = btn.dataset.cat;
-    if (filterCats.has(cat)) filterCats.delete(cat);
-    else filterCats.add(cat);
-    btn.classList.toggle("active", filterCats.has(cat));
-    refreshVisuals();
-  });
-}
-
-document.getElementById("filter-clear").addEventListener("click", () => {
-  filterInput.value = "";
-  filterCats.clear();
-  for (const btn of document.querySelectorAll(".filter-cat")) {
-    btn.classList.remove("active");
-  }
-  refreshVisuals();
-});
 
 window.addEventListener("keydown", (e) => {
   if (e.target.matches("input, textarea")) return;
@@ -1154,9 +1740,10 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     toggleCinematicMode("mouse");
   }
+  if (k === "t" && hoveredTargetId) {
+    openWikiDrawer(hoveredTargetId);
+  }
 });
-
-document.getElementById("btn-stats").addEventListener("click", openStatsModal);
 
 document.getElementById("btn-zoom-in").addEventListener("click", () => {
   zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1.15);
@@ -1167,40 +1754,15 @@ document.getElementById("btn-zoom-out").addEventListener("click", () => {
 
 resetBtn?.addEventListener("click", fitCamera);
 
-window.epBuilder = { exportBuild, importBuild, state, refreshVisuals };
+window.epBuilder = { exportBuild, importBuild, switchMode, state, refreshVisuals };
 
 async function init() {
-  const [treeRes, perksRes] = await Promise.all([
-    fetch("./data/legacy-tree.json"),
-    fetch("./data/legacy-perks.json"),
-  ]);
-
-  if (!treeRes.ok) throw new Error(`legacy-tree.json HTTP ${treeRes.status}`);
-  const tree = await treeRes.json();
-
-  state.nodes = tree.nodes || {};
-  state.edges = tree.edges || [];
-  state.perks = perksRes.ok ? await perksRes.json() : {};
-
-  state.adj = {};
-  for (const id of Object.keys(state.nodes)) state.adj[id] = [];
-  for (const [a, b] of state.edges) {
-    if (state.adj[a] && state.adj[b]) {
-      state.adj[a].push(b);
-      state.adj[b].push(a);
-    }
-  }
-
-  renderTree();
-  fitCamera();
-  if (!loadShareHash() && !loadAutosave()) {
-    refreshVisuals();
-    openStartClassModal();
-  }
+  if (await loadShareHash()) return;
+  if (await loadAutosave()) return;
+  await switchMode("legacy", false);
 }
 
 init().catch((err) => {
   console.error(err);
   if (statusEl) statusEl.textContent = err.message;
 });
-
