@@ -157,7 +157,7 @@ button, input, textarea {
 }
 
 #modal-card.wide-card {
-  width: min(740px, 100%);
+  width: min(820px, 100%);
 }
 
 #modal-head {
@@ -209,19 +209,22 @@ button, input, textarea {
 .ct-rows {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 10px;
+  margin: 0 auto;
 }
 
 .ct-row {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .ct-rank-badge {
-  min-width: 72px;
+  width: 76px;
+  flex-shrink: 0;
   padding: 6px 10px;
   border-radius: 4px;
   background: #f1f2f6;
@@ -234,7 +237,7 @@ button, input, textarea {
 .ct-slot {
   width: 48px;
   height: 48px;
-  padding: 4px;
+  padding: 0;
   border: 2px solid #707687;
   border-radius: 50%;
   background: #24262c;
@@ -242,6 +245,7 @@ button, input, textarea {
   overflow: hidden;
   display: grid;
   place-items: center;
+  flex-shrink: 0;
 }
 
 .ct-slot img {
