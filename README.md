@@ -2,7 +2,7 @@
 
 A 100% client-side, interactive skill tree planner for the Roblox game **Entry Point**, usable on both PC as `.rbxl` and Mobile as [Web.](https://gold-tophat.github.io/entrypoint-builder/)
 
-> **Version 0.6** - Supports the **Entry Point Legacy** skill tree (*Freelancer's Cut* support is not included yet), includes a Web Port.
+> **Version 1** - Supports the **Entry Point Legacy** and **Entry Point Freelancer's Cut** skill tree, includes a Web Port.
 
 ---
 
@@ -30,12 +30,11 @@ A 100% client-side, interactive skill tree planner for the Roblox game **Entry P
 * **Website:** A website so you don't have to open up Roblox Studio, this includes mobile support.
   * **Autosaving:** Local autosaving is included, in the case you refresh your builder page by accident.
   * **Link Sharing:** Automatically generates a link for you to share on sites like Discord and renders a preview card.
-  * *Notice: The Website designs will not match with the .rbxl, this is due to html limitations.*
+  * *Notice: The Website designs will not match with the .rbxl, this is due to HTML/CSS limitations.*
+* **Freelancer's Cut Support:** Released v1.0, support for Combat Trainings, all features above are included.
+  * **Wiki:** Alongsides that, it also has a built-in wiki. 
 
 ---
-
-# Planned Features
-* **Freelancer's Cut Support:** Support for the newer engine of Entry Point that Cishshato is developing is soon.
 
 ---
 
@@ -98,9 +97,6 @@ Actually, there are two separate keybinds for the website and .rbxl.
 
 **Q: Does EntryPoint Builder have an official Discord/Community/Other Social Media?**  
 **A:** No. Moderating social media for me is a waste of time, but I do give permission for anyone out there to create community servers.
-
-**Q: When is Freelancer's Cut support coming?**  
-**A:** It is currently in development and planned for an upcoming update once the Legacy builder is fully polished.
 
 **Q: Can I contribute or report a bug?**  
 **A:** Yes you can. Submit a pull-request or contact me on Discord with details. You may contact me if it is for a feature suggestion or bug report. Title your reports clearly or your report may not be handled.
