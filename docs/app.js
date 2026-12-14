@@ -928,6 +928,12 @@ function openCombatModal() {
 
 function renderWikiRichText(raw) {
   let html = String(raw || "").replace(/<br\s*\/?>/gi, "\n");
+  html = html.replace(/<font([^>]*)>/gi, (match, attrs) => {
+    const sizeMatch = /\bsize=["']?(\d+)["']?/i.exec(attrs);
+    if (!sizeMatch) return match;
+    const cleanedAttrs = attrs.replace(/\bsize=["']?\d+["']?/i, "");
+    return `<font${cleanedAttrs} style="font-size:${sizeMatch[1]}px">`;
+  });
   html = html.replace(/\^img="([^"]+)"\^/g, (_, token) => {
     const src = iconUrl(token, state.mode);
     return `<span class="wiki-inline-badge"><img src="${src}" alt="${token}" /></span>`;
