@@ -322,7 +322,9 @@ function showTooltip(id, clientX, clientY) {
   }
 
   ttWiki.textContent = info.wiki
-    ? "Press T to view detailed information about this perk."
+    ? lastPointerType === "touch"
+      ? "Tap here for detailed wiki info."
+      : "Press T to view detailed information about this perk."
     : "";
 
   ttCantTake.textContent =
@@ -1746,6 +1748,15 @@ document.getElementById("btn-filter").addEventListener("click", () => {
   if (!filterPop.hidden) filterInput.focus();
 });
 filterInput.addEventListener("input", () => refreshVisuals());
+
+ttWiki.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const targetId = inspectedTouchId || hoveredTargetId;
+  if (targetId) {
+    openWikiDrawer(targetId);
+    clearTouchInspect();
+  }
+});
 
 window.addEventListener("keydown", (e) => {
   if (e.target.matches("input, textarea")) return;
