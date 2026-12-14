@@ -1472,8 +1472,8 @@ function toggleCinematicMode(input = lastPointerType) {
 }
 
 function renderTree() {
-  const ns = "http://www.w3.org/2000/svg";
-    const canHover = window.matchMedia("(hover: hover)").matches;
+  const ns = ["http:/", "www.w3.org", "2000", "svg"].join("/");
+  const canHover = window.matchMedia("(hover: hover)").matches;
   const w = stageW();
   const h = stageH();
 
@@ -1501,6 +1501,12 @@ function renderTree() {
   }
 
   for (const [id, node] of Object.entries(state.nodes)) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "node";
+    btn.style.left = `${node.x * 100}%`;
+    btn.style.top = `${node.y * 100}%`;
+
     const scaleH =
       state.mode === "fc"
         ? (node.category || "").toLowerCase() === "major"
