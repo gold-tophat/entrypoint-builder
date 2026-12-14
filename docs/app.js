@@ -789,6 +789,27 @@ function openCombatModal() {
 
   const slotButtons = new Map();
 
+  const showCombatTooltip = (id, entry, clientX, clientY) => {
+    hoveredTargetId = id;
+    const req = (entry.rank - 1) * 2;
+    const meetsGate =
+      state.cares || countCombatBelowRank(state.combatSelected, entry.rank) >= req;
+    ttName.textContent = entry.name;
+    ttDesc.textContent = entry.description || "";
+    ttAffects.textContent = "";
+    ttWiki.textContent = entry.wiki
+      ? lastPointerType === "touch"
+        ? "Tap here for detailed wiki info."
+        : "Press T to view detailed information about this perk."
+      : "";
+    ttCantTake.textContent = !meetsGate
+      ? `Requires ${req} picks in lower ranks.`
+      : "";
+    ttNoPerk.textContent = "";
+    tooltipEl.hidden = false;
+    positionTooltip(clientX, clientY);
+  };
+
   const updateCombatModalUI = () => {
     const used = state.combatSelected.size;
     ptsLbl.textContent = state.cares
@@ -833,24 +854,11 @@ function openCombatModal() {
       img.alt = entry.name;
       btn.appendChild(img);
 
+      btn.addEventListener("pointerdown", (e) => {
+        lastPointerType = e.pointerType || "mouse";
+      });
       btn.addEventListener("pointerenter", (e) => {
-        if (e.pointerType !== "mouse") return;
-        hoveredTargetId = id;
-        const req = (entry.rank - 1) * 2;
-        const meetsGate =
-          state.cares || countCombatBelowRank(state.combatSelected, entry.rank) >= req;
-        ttName.textContent = entry.name;
-        ttDesc.textContent = entry.description || "";
-        ttAffects.textContent = "";
-        ttWiki.textContent = entry.wiki
-          ? "Press T to view detailed information about this perk."
-          : "";
-        ttCantTake.textContent = !meetsGate
-          ? `Requires ${req} picks in lower ranks.`
-          : "";
-        ttNoPerk.textContent = "";
-        tooltipEl.hidden = false;
-        positionTooltip(e.clientX, e.clientY);
+        if (e.pointerType === "mouse") showCombatTooltip(id, entry, e.clientX, e.clientY);
       });
       btn.addEventListener("pointermove", (e) => {
         if (e.pointerType === "mouse" && !tooltipEl.hidden) positionTooltip(e.clientX, e.clientY);
@@ -858,6 +866,16 @@ function openCombatModal() {
       btn.addEventListener("pointerleave", hideTooltip);
 
       btn.addEventListener("click", () => {
+        if (lastPointerType === "touch") {
+          if (inspectedTouchId !== id) {
+            inspectedTouchId = id;
+            const rect = btn.getBoundingClientRect();
+            showCombatTooltip(id, entry, rect.left + rect.width / 2, rect.top);
+            return;
+          }
+          clearTouchInspect();
+        }
+
         if (state.combatSelected.has(id)) {
           state.combatSelected.delete(id);
           cascadePruneCombat(state.combatSelected);
@@ -898,6 +916,7 @@ function openCombatModal() {
 
   respecCtBtn.addEventListener("click", () => {
     state.combatSelected.clear();
+    clearTouchInspect();
     updateCombatModalUI();
   });
 
@@ -905,6 +924,7 @@ function openCombatModal() {
   modalBody.append(header, rowsWrap);
   modalEl.hidden = false;
 }
+
 
 function renderWikiRichText(raw) {
   let html = String(raw || "").replace(/<br\s*\/?>/gi, "\n");
@@ -1729,9 +1749,13 @@ viewport.addEventListener(
 
 document.getElementById("modal-close").addEventListener("click", () => {
   modalEl.hidden = true;
+  clearTouchInspect();
 });
 modalEl.addEventListener("click", (e) => {
-  if (e.target === modalEl) modalEl.hidden = true;
+  if (e.target === modalEl) {
+    modalEl.hidden = true;
+    clearTouchInspect();
+  }
 });
 document.getElementById("wiki-close").addEventListener("click", () => {
   wikiDrawer.hidden = true;
