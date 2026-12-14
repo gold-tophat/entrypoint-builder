@@ -507,6 +507,9 @@ button, input, textarea {
   margin-top: 6px;
   color: #7ab8ff;
   font-size: 11.5px;
+  text-decoration: underline;
+  pointer-events: auto;
+  cursor: pointer;
 }
 
 #tt-canttake {
