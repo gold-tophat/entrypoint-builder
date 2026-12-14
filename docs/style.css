@@ -550,6 +550,30 @@ button, input, textarea {
   pointer-events: none;
 }
 
+#modal-card {
+  width: min(540px, 100%);
+}
+
+#modal-body .hud-btn {
+  font-size: clamp(14px, 1.35vw, 22px);
+  white-space: normal;
+  text-align: center;
+}
+
+.hud-gh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-decoration: none;
+}
+
+.hud-gh-btn svg {
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
+}
+
 /* yeah bro we totally love phone users */
 .hud-break {
   display: none;
