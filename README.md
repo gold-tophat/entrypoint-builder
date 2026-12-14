@@ -24,7 +24,7 @@ A 100% client-side, interactive skill tree planner for the Roblox game **Entry P
 
 * **Auto-Noding:** Click any perk anywhere on the tree to automatically find and unlock the shortest path (via BFS) from your current build. Click an unlocked perk again to refund it (with automatic dependency/orphan checks).
 * **JSON Build Sharing:** Exports and imports builds via JSON for easy sharing across Discord and forums.
-* **Filtering:** Search comma-separated perk names (e.g., `speedhack, out of sight`) or toggle category filters (`Weapon`, `Class`, `Unique`) to highlight matching nodes across the tree.
+* **Filtering:** Search comma-separated perk names (e.g., `speedhack, climber`) or toggle category filters (`Weapon`, `Class`, `Unique`) for Legacy and (`Minor`, `Major`) for FC to highlight matching nodes across the tree.
 * **Detailed Build Statistics:** Automatically calculates your hybrid class title, current level, spent points, unlocked Major Perks/Masteries, and stacked minor perk bonuses.
 * **Accurate Tooltips & Cinematic Mode:** Hover any node to view perk descriptions and affected weapons, or press `F2` to hide the HUD for clean screenshots.
 * **Website:** A website so you don't have to open up Roblox Studio, this includes mobile support.
@@ -32,7 +32,8 @@ A 100% client-side, interactive skill tree planner for the Roblox game **Entry P
   * **Link Sharing:** Automatically generates a link for you to share on sites like Discord and renders a preview card.
   * *Notice: The Website designs will not match with the .rbxl, this is due to HTML/CSS limitations.*
 * **Freelancer's Cut Support:** Released v1.0, support for Combat Trainings, all features above are included.
-  * **Wiki:** Alongsides that, it also has a built-in wiki. 
+  * **Wiki:** Alongsides that, it also has a built-in wiki.
+  * **Combat Training:** Accurate combat training, 8 points maximum.
 
 ---
 
@@ -61,6 +62,7 @@ Actually, there are two separate keybinds for the website and .rbxl.
 | Input | Action |
 | :--- | :--- |
 | **Left Click (Node)** | Auto-path & unlock perk / Refund unlocked perk |
+| **T (Node) | Opens the wiki for that node if it has an entry. |
 | **Click + Drag** / **`WASD`** / **Arrow Keys** | Pan across the skill tree canvas |
 | **Scroll Wheel** / **`+`** / **`-`** | Zoom in and out (centered on cursor) |
 | **`R`** | Reset canvas zoom and position |
@@ -71,6 +73,7 @@ Actually, there are two separate keybinds for the website and .rbxl.
 | Input | Action |
 | :--- | :--- |
 | **Tap (Node)** | View node's perk description |
+| **Tap (Node Wiki Tooltip) | Opens the wiki for that node if it has an entry. |
 | **Tap (While Node Selected)** | Auto-path & unlock perk / Refund unlocked perk |
 | **Drag** | Move canvas position |
 | **Pinch** | Zoom in and out |
