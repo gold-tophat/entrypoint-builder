@@ -93,10 +93,10 @@ Actually, there are two separate keybinds for the website and .rbxl.
 **A:** Use the Website if you plan on sharing builds through links instead of codes, or are on mobile. Use the .rbxl if you wish to modify the Luau scripts directly or for offline access.
 
 **Q: Why doesn't the Website look 100% identical to the .rbxl?**  
-**A:** Roblox UI elements don't translate one-to-one into standard HTML/CSS, so the web port adapts the layout for browser performance and mobile touch screens while keeping all the same stats, pathing, and features.
+**A:** Roblox UI elements don't translate one-to-one into standard HTML/CSS, so the web port adjusts the layout for performance and mobile users while still keeping all the same features.
 
 **Q: Can I share builds between the Website and the .rbxl?**  
-**A:** Yes, this is an intended feature of the Builder, if you exported a builder code on the Website and wished to import it into the .rbxl (and vice versa).
+**A:** Yes, this is an intended feature of the Builder, if you exported a builder code on the Website and wished to import it into the .rbxl (and vice versa) you can.
 
 **Q: Does EntryPoint Builder have an official Discord/Community/Other Social Media?**  
 **A:** No. Moderating social media for me is a waste of time, but I do give permission for anyone out there to create community servers.
