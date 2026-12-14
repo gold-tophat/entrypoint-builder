@@ -636,6 +636,44 @@ button, input, textarea {
     bottom: 62px;
     width: auto;
   }
+
+    #modal {
+    padding: 8px;
+  }
+
+  #modal-card,
+  #modal-card.wide-card {
+    width: 100%;
+    padding: 10px;
+  }
+
+  .ct-rows {
+    width: 100%;
+    gap: 6px;
+  }
+
+  .ct-row {
+    width: 100%;
+    gap: 3px;
+  }
+
+  .ct-rank-badge {
+    width: auto;
+    min-width: 44px;
+    padding: 4px 5px;
+    font-size: 10px;
+  }
+
+  .ct-slot {
+    width: clamp(24px, 7.2vw, 34px);
+    height: clamp(24px, 7.2vw, 34px);
+    border-width: 1.5px;
+  }
+
+  .ct-x {
+    font-size: 10px;
+    padding: 0;
+  }
 }
 
 /* yeah bro we totally love phone users */
