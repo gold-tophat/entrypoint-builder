@@ -1501,13 +1501,13 @@ function renderTree() {
   }
 
   for (const [id, node] of Object.entries(state.nodes)) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "node";
-    btn.style.left = `${node.x * 100}%`;
-    btn.style.top = `${node.y * 100}%`;
-
-    const diameter = Math.round(node.h * h);
+    const scaleH =
+      state.mode === "fc"
+        ? (node.category || "").toLowerCase() === "major"
+          ? 0.03
+          : 0.02
+        : node.h;
+    const diameter = Math.round(scaleH * h);
     btn.style.width = `${diameter}px`;
     btn.style.height = `${diameter}px`;
     btn.style.aspectRatio = "1 / 1";
