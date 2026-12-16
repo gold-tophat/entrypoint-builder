@@ -2,7 +2,7 @@
 
 A 100% client-side, interactive skill tree planner for the Roblox game **Entry Point**, usable on both PC as `.rbxl` and Mobile as [Web.](https://gold-tophat.github.io/entrypoint-builder/)
 
-> **Version 1** - Supports the **Entry Point Legacy** and **Entry Point Freelancer's Cut** skill tree, includes a Web Port.
+> **Version 1.1** - Supports the **Entry Point Legacy** and **Entry Point Freelancer's Cut** skill tree, includes a Web Port.
 
 ---
 
