@@ -928,17 +928,24 @@ function openCombatModal() {
 
 function renderWikiRichText(raw) {
   let html = String(raw || "").replace(/<br\s*\/?>/gi, "\n");
+
+  // Support Roblox <size="20">...</size> standalone tags
+  html = html.replace(/<size=["']?(\d+)["']?>(.*?)<\/size>/gis, (_, px, inner) => {
+    return `<span style="font-size:${px}px">${inner}</span>`;
+  });
+
+  // Support <font size="20" face="..." color="...">
   html = html.replace(/<font([^>]*)>/gi, (match, attrs) => {
     const styles = [];
     let nextAttrs = attrs;
 
-    const sizeMatch = /\bsize=["']?(\d+)["']?/i.exec(nextAttrs);
+    const sizeMatch = /\bsize\s*=\s*["']?(\d+)["']?/i.exec(nextAttrs);
     if (sizeMatch) {
-      nextAttrs = nextAttrs.replace(/\bsize=["']?\d+["']?/i, "");
+      nextAttrs = nextAttrs.replace(/\bsize\s*=\s*["']?\d+["']?/i, "");
       styles.push(`font-size:${sizeMatch[1]}px`);
     }
 
-    const faceMatch = /\bface=["']?([^"'\s>]+)["']?/i.exec(nextAttrs);
+    const faceMatch = /\bface\s*=\s*["']?([^"'\s>]+)["']?/i.exec(nextAttrs);
     if (faceMatch) {
       const face = faceMatch[1];
       let cssFamily = null;
@@ -948,7 +955,7 @@ function renderWikiRichText(raw) {
       else if (/^roboto/i.test(face)) cssFamily = "'Roboto', sans-serif";
 
       if (cssFamily) {
-        nextAttrs = nextAttrs.replace(/\bface=["']?[^"'\s>]+["']?/i, "");
+        nextAttrs = nextAttrs.replace(/\bface\s*=\s*["']?[^"'\s>]+["']?/i, "");
         styles.push(`font-family:${cssFamily}`);
 
         if (/black|heavy/i.test(face)) styles.push("font-weight:900");
@@ -966,10 +973,12 @@ function renderWikiRichText(raw) {
     if (!styles.length) return match;
     return `<font${nextAttrs} style="${styles.join(";")}">`;
   });
+
   html = html.replace(/\^img="([^"]+)"\^/g, (_, token) => {
     const src = iconUrl(token, state.mode);
     return `<span class="wiki-inline-badge"><img src="${src}" alt="${token}" /></span>`;
   });
+
   return html;
 }
 
@@ -1324,7 +1333,7 @@ function buildStatisticsText() {
   if (sortedMajors.length) {
     lines.push(state.mode === "fc" ? "— Major Perks —" : "— Major Perks & Masteries —");
     for (const perk of sortedMajors) {
-      lines.push(state.mode === "fc" ? `${majorCounts.get(perk)}x ${perk}` : `• ${perk}`);
+      lines.push(state.mode === "fc" ? `${perk} ${majorCounts.get(perk)}` : `• ${perk}`);
     }
     lines.push("");
   }
