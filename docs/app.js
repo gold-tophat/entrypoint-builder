@@ -310,8 +310,12 @@ function showTooltip(id, clientX, clientY) {
     ttDesc.textContent = info.desc || info.description || "";
   }
 
-  if (Array.isArray(info.affects) && info.affects.length) {
+ if (Array.isArray(info.affects) && info.affects.length) {
     ttAffects.textContent = `Affects: ${info.affects.join(", ")}`;
+  } else if (Array.isArray(info.rankBonuses)) {
+    ttAffects.textContent = info.rankBonuses
+      .map((text, idx) => `Rank ${idx + 1}: ${text}`)
+      .join("\n");
   } else if (info.rankBonuses) {
     const ranks = Object.keys(info.rankBonuses).sort((a, b) => Number(a) - Number(b));
     ttAffects.textContent = ranks
