@@ -929,10 +929,42 @@ function openCombatModal() {
 function renderWikiRichText(raw) {
   let html = String(raw || "").replace(/<br\s*\/?>/gi, "\n");
   html = html.replace(/<font([^>]*)>/gi, (match, attrs) => {
-    const sizeMatch = /\bsize=["']?(\d+)["']?/i.exec(attrs);
-    if (!sizeMatch) return match;
-    const cleanedAttrs = attrs.replace(/\bsize=["']?\d+["']?/i, "");
-    return `<font${cleanedAttrs} style="font-size:${sizeMatch[1]}px">`;
+    const styles = [];
+    let nextAttrs = attrs;
+
+    const sizeMatch = /\bsize=["']?(\d+)["']?/i.exec(nextAttrs);
+    if (sizeMatch) {
+      nextAttrs = nextAttrs.replace(/\bsize=["']?\d+["']?/i, "");
+      styles.push(`font-size:${sizeMatch[1]}px`);
+    }
+
+    const faceMatch = /\bface=["']?([^"'\s>]+)["']?/i.exec(nextAttrs);
+    if (faceMatch) {
+      const face = faceMatch[1];
+      let cssFamily = null;
+
+      if (/^sourcesans/i.test(face)) cssFamily = "'Source Sans 3', sans-serif";
+      else if (/^(montserrat|buildersans)/i.test(face)) cssFamily = "'Montserrat', sans-serif";
+      else if (/^roboto/i.test(face)) cssFamily = "'Roboto', sans-serif";
+
+      if (cssFamily) {
+        nextAttrs = nextAttrs.replace(/\bface=["']?[^"'\s>]+["']?/i, "");
+        styles.push(`font-family:${cssFamily}`);
+
+        if (/black|heavy/i.test(face)) styles.push("font-weight:900");
+        else if (/extrabold/i.test(face)) styles.push("font-weight:800");
+        else if (/bold/i.test(face)) styles.push("font-weight:700");
+        else if (/semibold/i.test(face)) styles.push("font-weight:600");
+        else if (/medium/i.test(face)) styles.push("font-weight:500");
+        else if (/light/i.test(face)) styles.push("font-weight:300");
+        else if (/thin/i.test(face)) styles.push("font-weight:100");
+
+        if (/italic/i.test(face)) styles.push("font-style:italic");
+      }
+    }
+
+    if (!styles.length) return match;
+    return `<font${nextAttrs} style="${styles.join(";")}">`;
   });
   html = html.replace(/\^img="([^"]+)"\^/g, (_, token) => {
     const src = iconUrl(token, state.mode);
