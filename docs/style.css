@@ -272,6 +272,7 @@ button, input, textarea {
   width: 48px;
   height: 48px;
   border-radius: 50%;
+  border: 2px solid #ffffff;
   background: #282828;
   display: grid;
   place-items: center;
@@ -291,6 +292,9 @@ button, input, textarea {
   object-fit: contain;
 }
 
+.mode-fc .start-node-circle img {
+  transform: scale(1.45);
+}
 .start-node-label {
   font-size: 15px;
   white-space: nowrap;
