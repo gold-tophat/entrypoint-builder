@@ -131,10 +131,10 @@ const color = {
 };
 
 const LEGACY_PICKER_LAYOUT = [
-  { name: "Engineer", icon: "Engineer", x: 50, y: 20, dir: "top" },
-  { name: "Mercenary", icon: "Mercenary", x: 24, y: 50, dir: "left" },
-  { name: "Hacker", icon: "Hacker", x: 76, y: 50, dir: "right" },
-  { name: "Thief", icon: "Thief", x: 50, y: 80, dir: "bottom" },
+  { name: "Engineer", icon: "Demolitions Expert", x: 50, y: 20, dir: "top" },
+  { name: "Mercenary", icon: "Combat Training", x: 24, y: 50, dir: "left" },
+  { name: "Hacker", icon: "Prodigy", x: 76, y: 50, dir: "right" },
+  { name: "Thief", icon: "Art of the Steal", x: 50, y: 80, dir: "bottom" },
 ];
 
 const FC_PICKER_LAYOUT = [
