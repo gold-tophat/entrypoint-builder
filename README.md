@@ -74,7 +74,7 @@ Actually, there are two separate keybinds for the website and .rbxl.
 | Input | Action |
 | :--- | :--- |
 | **Tap (Node)** | View node's perk description |
-| **Tap (Node Wiki Tooltip) | Opens the wiki for that node if it has an entry. |
+| **Tap (Node Wiki Tooltip)** | Opens the wiki for that node if it has an entry. |
 | **Tap (While Node Selected)** | Auto-path & unlock perk / Refund unlocked perk |
 | **Drag** | Move canvas position |
 | **Pinch** | Zoom in and out |
