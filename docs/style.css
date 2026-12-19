@@ -272,7 +272,7 @@ button, input, textarea {
   width: 48px;
   height: 48px;
   border-radius: 50%;
-  background: #ffffff;
+  background: #282828;
   display: grid;
   place-items: center;
   overflow: hidden;
