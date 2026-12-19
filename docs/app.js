@@ -53,7 +53,7 @@ let lastTapAt = 0;
 let touchDownOrigin = null;
 let touchDragged = false;
 
-const LEGACY_MINOR_TEMPLATES = {
+const legacyMinorTemplates = {
   "Masquerade": (v1) => `+${v1}% disguise effectiveness`,
   "Out of Sight": (v1) => `${v1}% harder to detect`,
   "Fast Hands": (v1, v2) => `+${v1}% lockpicking speed, +${v2}% weapon swap speed`,
@@ -93,7 +93,7 @@ const FC_MINOR_TEMPLATES = {
   "Signal Disruption": (n) => `-${n * 4}% camera detection speed`,
 };
 
-const COMBAT_TEMPLATES = {
+const combatTemplates = {
   "Vitality": (n) => `+${n * 20}% max health`,
   "Reinforcement": (n) => `-${n * 10}% bullet damage taken in armor`,
   "Ammo Reserves": (n) => `+${n * 25}% reserve ammo`,
@@ -101,9 +101,9 @@ const COMBAT_TEMPLATES = {
   "Ordnance Supply": (n) => `+${n} explosive capacity, -${n * 20}% explosive cost`,
 };
 
-const STARTING_CLASSES = ["Thief", "Hacker", "Mercenary", "Engineer"];
+const startingClasses = ["Thief", "Hacker", "Mercenary", "Engineer"];
 
-const DEFAULT_FC_START_PERKS = {
+const defaultFcStartPerks = {
   "Advanced Protocols": "node_79",
   "Electrical Engineering": "node_58",
   "Intimidation": "node_57",
@@ -111,7 +111,7 @@ const DEFAULT_FC_START_PERKS = {
   "Lock Artist": "node_96",
 };
 
-const CLASS_MAP = {
+const classMap = {
   "Thief+Engineer": "Breacher",
   "Mercenary+Engineer": "Juggernaut",
   "Thief+Hacker": "Infiltrator",
@@ -120,7 +120,7 @@ const CLASS_MAP = {
   "Hacker+Engineer": "Technician",
 };
 
-const COLOR = {
+const color = {
   unlocked: "rgb(255, 255, 255)",
   available: "rgb(175, 175, 202)",
   locked: "rgb(74, 74, 74)",
@@ -129,6 +129,21 @@ const COLOR = {
   edgeActive: "rgb(135, 135, 135)",
   edgeInactive: "rgb(92, 73, 97)",
 };
+
+const LEGACY_PICKER_LAYOUT = [
+  { name: "Engineer", icon: "Engineer", x: 50, y: 20, dir: "top" },
+  { name: "Mercenary", icon: "Mercenary", x: 24, y: 50, dir: "left" },
+  { name: "Hacker", icon: "Hacker", x: 76, y: 50, dir: "right" },
+  { name: "Thief", icon: "Thief", x: 50, y: 80, dir: "bottom" },
+];
+
+const FC_PICKER_LAYOUT = [
+  { name: "Intimidation", icon: "Intimidation", x: 24, y: 18, dir: "bottom" },
+  { name: "Electrical Engineering", icon: "Electrical Engineering", x: 76, y: 18, dir: "bottom" },
+  { name: "Social Engineering", icon: "Social Engineering", x: 16, y: 58, dir: "bottom" },
+  { name: "Advanced Protocols", icon: "Advanced Protocols", x: 84, y: 58, dir: "bottom" },
+  { name: "Lock Artist", icon: "Lock Artist", x: 50, y: 86, dir: "bottom" },
+];
 
 const cache = { legacy: null, fc: null };
 const isWeaponMastery = (node) =>
@@ -143,7 +158,7 @@ const state = {
   adj: {},
   fcMaxPoints: 50,
   combatMaxPoints: 8,
-  fcStartPerks: { ...DEFAULT_FC_START_PERKS },
+  fcStartPerks: { ...defaultFcStartPerks },
   startClass: "",
   startPerk: "",
   rootId: null,
@@ -266,7 +281,7 @@ function getBuildStats() {
     if (classes.length === 1) classTitle = classes[0];
     else if (classes.length >= 2) {
       const [a, b] = classes;
-      classTitle = CLASS_MAP[`${a}+${b}`] || CLASS_MAP[`${b}+${a}`] || `${a} / ${b}`;
+      classTitle = classMap[`${a}+${b}`] || classMap[`${b}+${a}`] || `${a} / ${b}`;
     }
   }
 
@@ -641,7 +656,7 @@ function refreshVisuals(note = "") {
 
     const match = nodeMatchesFilter(node);
     if (match === true) {
-      btn.style.boxShadow = `0 0 0 3px ${COLOR.filterMatch}`;
+      btn.style.boxShadow = `0 0 0 3px ${color.filterMatch}`;
       img.style.filter = "none";
     } else if (match === false) {
       btn.style.boxShadow = "none";
@@ -660,7 +675,7 @@ function refreshVisuals(note = "") {
     const lineEl = edge.el || edge.line;
     if (!lineEl) continue;
     const active = state.selected.has(edge.a) && state.selected.has(edge.b);
-    lineEl.style.stroke = active ? COLOR.edgeActive : COLOR.edgeInactive;
+    lineEl.style.stroke = active ? color.edgeActive : color.edgeInactive;
     lineEl.style.strokeWidth = active ? "3.2" : "2.2";
   }
 
@@ -733,63 +748,89 @@ function setStartingPerk(perkName) {
   clearTouchInspect();
 }
 
+function setModalHeader(title, subText = "", isLightSub = false) {
+  modalTitle.textContent = title;
+  const oldSub = modalTitle.parentElement.querySelector(".studio-sub, .studio-sub-light");
+  if (oldSub) oldSub.remove();
+  if (subText) {
+    const sub = document.createElement("div");
+    sub.className = isLightSub ? "studio-sub-light" : "studio-sub";
+    sub.textContent = subText;
+    modalTitle.parentElement.appendChild(sub);
+  }
+}
+
 function openStartModal() {
   modalCard.classList.remove("wide-card");
-  modalTitle.textContent = state.mode === "fc" ? "Starting Perk" : "Starting Class";
+  const isFc = state.mode === "fc";
+  setModalHeader(
+    isFc ? "Starting Specialization" : "Starting Class",
+    isFc
+      ? "Hey if EntryPoint Freelancer's Cut does it I can do it too"
+      : "Hey if EntryPoint does it I can do it too"
+  );
   modalBody.innerHTML = "";
 
-  const grid = document.createElement("div");
-  grid.style.display = "grid";
-  grid.style.gridTemplateColumns = "1fr 1fr";
-  grid.style.gap = "8px";
+  const arena = document.createElement("div");
+  arena.className = "start-arena";
 
-  const choices =
-    state.mode === "fc" ? Object.keys(state.fcStartPerks) : STARTING_CLASSES;
-
-  for (const name of choices) {
+  const layout = isFc ? FC_PICKER_LAYOUT : LEGACY_PICKER_LAYOUT;
+  for (const item of layout) {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "hud-btn";
-    btn.textContent = name;
-    const isCurrent =
-      state.mode === "fc" ? state.startPerk === name : state.startClass === name;
-    if (isCurrent) btn.style.background = "rgb(16, 106, 191)";
+    btn.className = `start-node-btn dir-${item.dir}`;
+    btn.style.left = `${item.x}%`;
+    btn.style.top = `${item.y}%`;
+
+    const isCurrent = isFc ? state.startPerk === item.name : state.startClass === item.name;
+    if (isCurrent) btn.classList.add("active");
+
+    const circle = document.createElement("div");
+    circle.className = "start-node-circle";
+    const img = document.createElement("img");
+    img.src = iconUrl(item.icon, state.mode);
+    img.alt = item.name;
+    circle.appendChild(img);
+
+    const lbl = document.createElement("span");
+    lbl.className = "start-node-label";
+    lbl.textContent = item.name;
+
+    btn.append(circle, lbl);
     btn.addEventListener("click", () => {
-      if (state.mode === "fc") {
-        if (state.startPerk !== name || !state.rootId) setStartingPerk(name);
+      if (isFc) {
+        if (state.startPerk !== item.name || !state.rootId) setStartingPerk(item.name);
       } else {
-        if (state.startClass !== name || !state.rootId) setStartingClass(name);
+        if (state.startClass !== item.name || !state.rootId) setStartingClass(item.name);
       }
       modalEl.hidden = true;
     });
-    grid.appendChild(btn);
+
+    arena.appendChild(btn);
   }
 
-  modalBody.appendChild(grid);
+  modalBody.appendChild(arena);
   modalEl.hidden = false;
 }
 
 function openCombatModal() {
   if (state.mode !== "fc") return;
   modalCard.classList.add("wide-card");
-  modalTitle.textContent = "Combat Training";
+  setModalHeader("Combat Training");
   modalBody.innerHTML = "";
 
   const combatMap = state.perks?.combat || {};
-  const header = document.createElement("div");
-  header.className = "ct-header";
-
   const ptsLbl = document.createElement("div");
-  const respecCtBtn = document.createElement("button");
-  respecCtBtn.type = "button";
-  respecCtBtn.className = "hud-btn";
-  respecCtBtn.style.fontSize = "13px";
-  respecCtBtn.textContent = "Reset Combat";
-
-  header.append(ptsLbl, respecCtBtn);
+  ptsLbl.className = "ct-pts-sub";
 
   const rowsWrap = document.createElement("div");
   rowsWrap.className = "ct-rows";
+
+  const respecCtBtn = document.createElement("button");
+  respecCtBtn.type = "button";
+  respecCtBtn.className = "rbxl-btn";
+  respecCtBtn.style.minWidth = "180px";
+  respecCtBtn.textContent = "Respec";
 
   const slotButtons = new Map();
 
@@ -925,7 +966,7 @@ function openCombatModal() {
   });
 
   updateCombatModalUI();
-  modalBody.append(header, rowsWrap);
+  modalBody.append(ptsLbl, rowsWrap, respecCtBtn);
   modalEl.hidden = false;
 }
 
@@ -933,12 +974,10 @@ function openCombatModal() {
 function renderWikiRichText(raw) {
   let html = String(raw || "").replace(/<br\s*\/?>/gi, "\n");
 
-  // Support Roblox <size="20">...</size> standalone tags
   html = html.replace(/<size=["']?(\d+)["']?>(.*?)<\/size>/gis, (_, px, inner) => {
     return `<span style="font-size:${px}px">${inner}</span>`;
   });
 
-  // Support <font size="20" face="..." color="...">
   html = html.replace(/<font([^>]*)>/gi, (match, attrs) => {
     const styles = [];
     let nextAttrs = attrs;
@@ -1093,13 +1132,14 @@ function syncFilterButtons() {
   const cats =
     state.mode === "fc"
       ? [
-          ["minor", "Minor"],
-          ["major", "Major"],
+          ["minor", "Minor Perks"],
+          ["major", "Major Perks"],
         ]
       : [
-          ["weapon", "Weapon"],
-          ["class", "Class"],
-          ["unique", "Unique"],
+          ["minor", "Minor Perks"],
+          ["weapon", "Weapon Perks"],
+          ["class", "Class Perks"],
+          ["unique", "Unique Perks"],
         ];
 
   for (const [key, label] of cats) {
@@ -1116,18 +1156,38 @@ function syncFilterButtons() {
     });
     filterCatsEl.appendChild(btn);
   }
+}
 
-  const clearBtn = document.createElement("button");
-  clearBtn.type = "button";
-  clearBtn.className = "hud-btn";
-  clearBtn.textContent = "Clear";
-  clearBtn.addEventListener("click", () => {
-    filterInput.value = "";
-    filterCats.clear();
-    for (const b of filterCatsEl.querySelectorAll(".filter-cat")) b.classList.remove("active");
-    refreshVisuals();
-  });
-  filterCatsEl.appendChild(clearBtn);
+function nodeMatchesFilter(node) {
+  const terms = filterInput.value
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (!terms.length && !filterCats.size) return null;
+
+  const perk = (node.perk || "").toLowerCase();
+  const cat = (node.category || "").toLowerCase();
+  const info = getPerkInfo(node);
+  const affects = Array.isArray(info?.affects) ? info.affects.join(" ").toLowerCase() : "";
+
+  let catHit = true;
+  if (filterCats.size > 0) {
+    if (state.mode === "fc") {
+      catHit = filterCats.has(cat);
+    } else {
+      catHit =
+        (filterCats.has("minor") && cat === "minor") ||
+        (filterCats.has("weapon") && (cat === "weapon" || cat === "mastery")) ||
+        (filterCats.has("class") && (node.nodeType === "class" || cat === "class")) ||
+        (filterCats.has("unique") && (cat === "unique" || cat === "major"));
+    }
+  }
+
+  const termHit =
+    terms.length === 0 || terms.some((t) => perk.includes(t) || affects.includes(t));
+
+  return catHit && termHit;
 }
 
 function nodeMatchesFilter(node) {
@@ -1163,37 +1223,61 @@ function nodeMatchesFilter(node) {
 
 function openSettingsModal() {
   modalCard.classList.remove("wide-card");
-  modalTitle.textContent = "Settings";
+  setModalHeader("Build Settings");
   modalBody.innerHTML = "";
 
-  const modeBtn = document.createElement("button");
-  modeBtn.type = "button";
-  modeBtn.className = "hud-btn";
-  modeBtn.textContent = `Mode: ${state.mode === "fc" ? "Freelancer's Cut" : "Legacy"}`;
-  modeBtn.addEventListener("click", async () => {
-    modalEl.hidden = true;
-    await switchMode(state.mode === "legacy" ? "fc" : "legacy");
+  const hintBox = document.createElement("div");
+  hintBox.className = "settings-hint-box";
+  hintBox.textContent = "Hover over a setting to see what it does.";
+  const bindHint = (el, text) => {
+    el.addEventListener("pointerenter", () => { hintBox.textContent = text; });
+    el.addEventListener("pointerleave", () => {
+      hintBox.textContent = "Hover over a setting to see what it does.";
+    });
+  };
+
+  const caresBtn = document.createElement("button");
+  caresBtn.type = "button";
+  caresBtn.className = "rbxl-btn settings-cares-btn";
+  const syncCares = () => {
+    caresBtn.textContent = state.cares ? "I don't care" : "I care";
+  };
+  syncCares();
+  caresBtn.addEventListener("click", () => {
+    state.cares = !state.cares;
+    syncCares();
+    refreshVisuals();
   });
+  bindHint(caresBtn, "Toggle sandbox mode to bypass point caps, prerequisites, and limits.");
+
+  const stack = document.createElement("div");
+  stack.className = "settings-stack";
 
   const startBtn = document.createElement("button");
   startBtn.type = "button";
-  startBtn.className = "hud-btn";
+  startBtn.className = "rbxl-btn rbxl-btn-wide";
   startBtn.textContent =
     state.mode === "fc"
       ? `Starting Perk: ${state.startPerk || "None"}`
       : `Starting Class: ${state.startClass || "None"}`;
   startBtn.addEventListener("click", openStartModal);
-
-  modalBody.append(modeBtn, startBtn);
+  bindHint(
+    startBtn,
+    state.mode === "fc"
+      ? "Opens the specialization picker to switch your starting perk."
+      : "Opens the class picker to switch your starting class."
+  );
+  stack.appendChild(startBtn);
 
   if (state.mode === "legacy") {
     const legendsBtn = document.createElement("button");
     legendsBtn.type = "button";
-    legendsBtn.className = "hud-btn";
+    legendsBtn.className = "rbxl-btn rbxl-btn-wide";
     const syncLegends = () => {
       legendsBtn.textContent = `Legends Gamepass: ${state.legends ? "Yes" : "No"}`;
     };
     syncLegends();
+    bindHint(legendsBtn, "Switches between the 74-point cap (Level 75) and 99-point cap (Level 100).");
 
     let armed = false;
     legendsBtn.addEventListener("click", () => {
@@ -1216,60 +1300,62 @@ function openSettingsModal() {
         }, 2500);
       }
     });
-    modalBody.appendChild(legendsBtn);
+    stack.appendChild(legendsBtn);
   }
 
-  const caresBtn = document.createElement("button");
-  caresBtn.type = "button";
-  caresBtn.className = "hud-btn";
-  const syncCares = () => {
-    caresBtn.textContent = state.cares ? "I don't care" : "I care";
-  };
-  syncCares();
-  caresBtn.addEventListener("click", () => {
-    state.cares = !state.cares;
-    syncCares();
-    refreshVisuals();
+  const modeBtn = document.createElement("button");
+  modeBtn.type = "button";
+  modeBtn.className = "rbxl-btn rbxl-btn-wide";
+  modeBtn.textContent =
+    state.mode === "fc" ? "Mode: Freelancer's Cut" : "Build Type: Legacy";
+  modeBtn.addEventListener("click", async () => {
+    modalEl.hidden = true;
+    await switchMode(state.mode === "legacy" ? "fc" : "legacy");
   });
-
-  modalBody.appendChild(caresBtn);
+  bindHint(modeBtn, "Switch between Entry Point Legacy and Freelancer's Cut skill trees.");
+  stack.appendChild(modeBtn);
 
   const ghBtn = document.createElement("a");
-  ghBtn.href = "https://github.com/gold-tophat/entrypoint-builder/";
+  ghBtn.href = ["https:/", "github.com", "gold-tophat", "entrypoint-builder"].join("/");
   ghBtn.target = "_blank";
   ghBtn.rel = "noopener noreferrer";
-  ghBtn.className = "hud-btn hud-gh-btn";
+  ghBtn.className = "rbxl-btn rbxl-btn-wide";
   ghBtn.innerHTML = `<svg viewBox="0 0 16 16" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span>`;
+  bindHint(ghBtn, "Open the EntryPoint Builder GitHub repository and .rbxl source.");
+  stack.appendChild(ghBtn);
 
-  modalBody.appendChild(ghBtn);
-  
+  modalBody.append(caresBtn, stack, hintBox);
   modalEl.hidden = false;
 }
 
 function openBuildModal() {
   modalCard.classList.remove("wide-card");
-  modalTitle.textContent = "Build Code";
+  setModalHeader("Build Import/Export");
   modalBody.innerHTML = "";
 
-  const box = document.createElement("textarea");
-  box.placeholder = "Paste JSON build code or share link here...";
+  const p1 = document.createElement("div");
+  p1.className = "io-copy";
+  p1.innerHTML = `This feature is <span class="warn-red">STILL likely experimental</span>, do not trust the build importer unless you've backed up your current build.`;
+
+  const p2 = document.createElement("div");
+  p2.className = "io-copy";
+  p2.textContent =
+    "Builder Codes are still human readable (partially), as they are JSON encoded. Copy/Paste your Builder Code in the field below.";
+
+  const box = document.createElement("input");
+  box.type = "text";
+  box.className = "io-input";
+  box.placeholder = "Builder Code";
+
   const msg = document.createElement("div");
   msg.id = "modal-msg";
 
-  const expBtn = document.createElement("button");
-  expBtn.type = "button";
-  expBtn.className = "hud-btn";
-  expBtn.textContent = "Export";
-  expBtn.addEventListener("click", () => {
-    box.value = exportBuild();
-    box.focus();
-    box.select();
-    msg.textContent = "";
-  });
+  const row = document.createElement("div");
+  row.className = "io-btn-row";
 
   const impBtn = document.createElement("button");
   impBtn.type = "button";
-  impBtn.className = "hud-btn";
+  impBtn.className = "rbxl-btn";
   impBtn.textContent = "Import";
   impBtn.addEventListener("click", async () => {
     try {
@@ -1280,9 +1366,20 @@ function openBuildModal() {
     }
   });
 
+  const expBtn = document.createElement("button");
+  expBtn.type = "button";
+  expBtn.className = "rbxl-btn";
+  expBtn.textContent = "Export";
+  expBtn.addEventListener("click", () => {
+    box.value = exportBuild();
+    box.focus();
+    box.select();
+    msg.textContent = "";
+  });
+
   const linkBtn = document.createElement("button");
   linkBtn.type = "button";
-  linkBtn.className = "hud-btn";
+  linkBtn.className = "rbxl-btn";
   linkBtn.textContent = "Copy Link";
   linkBtn.addEventListener("click", async () => {
     if (!state.rootId) {
@@ -1302,7 +1399,8 @@ function openBuildModal() {
     }
   });
 
-  modalBody.append(box, expBtn, impBtn, linkBtn, msg);
+  row.append(impBtn, expBtn, linkBtn);
+  modalBody.append(p1, p2, box, msg, row);
   modalEl.hidden = false;
 }
 
@@ -1385,30 +1483,20 @@ function buildStatisticsText() {
   return lines.join("\n");
 }
 
+
 function openStatsModal() {
   modalCard.classList.remove("wide-card");
-  modalTitle.textContent = "Statistics";
+  setModalHeader(
+    "Build Statistics",
+    "This automatically calculates your statistics in the current build state, copyable too.",
+    true
+  );
   modalBody.innerHTML = "";
-
   const box = document.createElement("textarea");
   box.readOnly = true;
-  box.style.minHeight = "280px";
+  box.className = "stats-panel";
   box.value = buildStatisticsText();
-
-  const copyBtn = document.createElement("button");
-  copyBtn.type = "button";
-  copyBtn.className = "hud-btn";
-  copyBtn.textContent = "Copy";
-  copyBtn.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(box.value);
-      copyBtn.textContent = "Copied";
-    } catch {
-      box.select();
-    }
-  });
-
-  modalBody.append(box, copyBtn);
+  modalBody.appendChild(box);
   modalEl.hidden = false;
 }
 
