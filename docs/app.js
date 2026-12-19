@@ -193,7 +193,7 @@ const iconUrl = (perkName, targetMode = state.mode) =>
   `./assets/icons/${targetMode}/${encodeURIComponent(perkName)}.png`;
 
 const maxPoints = () =>
-  state.mode === "fc" ? state.fcMaxPoints - 1 : state.legends ? 99 : 74;
+  state.mode === "fc" ? state.fcMaxPoints : state.legends ? 99 : 74;
 
 const getUpvotedSet = () => {
   try {
