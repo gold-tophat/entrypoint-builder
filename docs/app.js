@@ -176,7 +176,7 @@ const iconUrl = (perkName, targetMode = state.mode) =>
   `./assets/icons/${targetMode}/${encodeURIComponent(perkName)}.png`;
 
 const maxPoints = () =>
-  state.mode === "fc" ? state.fcMaxPoints : state.legends ? 99 : 74;
+  state.mode === "fc" ? state.fcMaxPoints : state.legends ? 100 : 75;
 
 function encodeShareCode(jsonStr) {
   const bytes = new TextEncoder().encode(jsonStr);
@@ -264,7 +264,7 @@ function getBuildStats() {
   for (const id of state.selected) {
     const node = state.nodes[id];
     if (!node) continue;
-    if (id !== state.rootId) points += 1;
+    points += 1;
     if (state.mode === "legacy") {
       if (isWeaponMastery(node)) weapons += 1;
       if (node.perk === "Combat Mastery") hasCombatMastery = true;
@@ -523,7 +523,7 @@ async function importBuild(raw) {
     }
 
     if (!cares) {
-      const spent = nextSelected.size - 1;
+      const spent = nextSelected.size;
       if (spent > state.fcMaxPoints) {
         throw new Error(`Build exceeds cap (${spent}/${state.fcMaxPoints} pts)`);
       }
@@ -586,8 +586,8 @@ async function importBuild(raw) {
   const legends = Boolean(data.legends);
 
   if (!cares) {
-    const spent = nextSelected.size - 1;
-    const cap = legends ? 99 : 74;
+    const spent = nextSelected.size;
+    const cap = legends ? 100 : 75;
     if (spent > cap) throw new Error(`Build exceeds cap (${spent}/${cap} pts)`);
 
     const visited = new Set([rootId]);
@@ -1251,7 +1251,7 @@ function openSettingsModal() {
     let armed = false;
     legendsBtn.addEventListener("click", () => {
       const stats = getBuildStats();
-      const needsWarn = state.legends && !state.cares && stats.points > 74;
+      const needsWarn = state.legends && !state.cares && stats.points > 75;
       if (!needsWarn || armed) {
         armed = false;
         state.legends = !state.legends;
@@ -1260,7 +1260,7 @@ function openSettingsModal() {
         refreshVisuals();
       } else {
         armed = true;
-        legendsBtn.textContent = "Clears build over 74 pts — click again";
+        legendsBtn.textContent = "Clears build over 75 pts — click again";
         setTimeout(() => {
           if (armed) {
             armed = false;
