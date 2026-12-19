@@ -772,7 +772,7 @@ function openStartModal() {
   modalBody.innerHTML = "";
 
   const arena = document.createElement("div");
-  arena.className = "start-arena";
+  arena.className = isFc ? "start-arena mode-fc" : "start-arena";
 
   const layout = isFc ? FC_PICKER_LAYOUT : LEGACY_PICKER_LAYOUT;
   for (const item of layout) {
