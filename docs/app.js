@@ -156,7 +156,7 @@ const state = {
   edges: [],
   perks: {},
   adj: {},
-  fcMaxPoints: 49,
+  fcMaxPoints: 50,
   combatMaxPoints: 8,
   fcStartPerks: { ...defaultFcStartPerks },
   startClass: "",
@@ -176,7 +176,7 @@ const iconUrl = (perkName, targetMode = state.mode) =>
   `./assets/icons/${targetMode}/${encodeURIComponent(perkName)}.png`;
 
 const maxPoints = () =>
-  state.mode === "fc" ? state.fcMaxPoints : state.legends ? 100 : 75;
+  state.mode === "fc" ? state.fcMaxPoints - 1 : state.legends ? 99 : 74;
 
 function encodeShareCode(jsonStr) {
   const bytes = new TextEncoder().encode(jsonStr);
@@ -523,9 +523,9 @@ async function importBuild(raw) {
     }
 
     if (!cares) {
-      const spent = nextSelected.size;
-      if (spent > state.fcMaxPoints) {
-        throw new Error(`Build exceeds cap (${spent}/${state.fcMaxPoints} pts)`);
+      const spent = nextSelected.size - 1;
+      if (spent > state.fcMaxPoints - 1) {
+        throw new Error(`Build exceeds cap (${spent}/${state.fcMaxPoints - 1} pts)`);
       }
       const visited = new Set([rootId]);
       const queue = [rootId];
