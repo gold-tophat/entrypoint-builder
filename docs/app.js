@@ -1190,37 +1190,6 @@ function nodeMatchesFilter(node) {
   return catHit && termHit;
 }
 
-function nodeMatchesFilter(node) {
-  const terms = filterInput.value
-    .split(",")
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean);
-
-  if (!terms.length && !filterCats.size) return null;
-
-  const perk = (node.perk || "").toLowerCase();
-  const cat = (node.category || "").toLowerCase();
-  const info = getPerkInfo(node);
-  const affects = Array.isArray(info?.affects) ? info.affects.join(" ").toLowerCase() : "";
-
-  let catHit = true;
-  if (filterCats.size > 0) {
-    if (state.mode === "fc") {
-      catHit = filterCats.has(cat);
-    } else {
-      catHit =
-        (filterCats.has("weapon") && (cat === "weapon" || cat === "mastery")) ||
-        (filterCats.has("class") && (node.nodeType === "class" || cat === "class")) ||
-        (filterCats.has("unique") && (cat === "unique" || cat === "major"));
-    }
-  }
-
-  const termHit =
-    terms.length === 0 || terms.some((t) => perk.includes(t) || affects.includes(t));
-
-  return catHit && termHit;
-}
-
 function openSettingsModal() {
   modalCard.classList.remove("wide-card");
   setModalHeader("Build Settings");
