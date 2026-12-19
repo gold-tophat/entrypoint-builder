@@ -1,0 +1,266 @@
+const ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+const ALLOWED_TAGS = new Set([
+  "Stealth",
+  "Loud",
+  "Mixed",
+  "Legend",
+  "Ironman",
+  "No Armor",
+  "Solo",
+  "Duo",
+  "Trio",
+  "Squad",
+  "Speedrun",
+  "Unique",
+  "Meta",
+]);
+
+const DAY_MS = 86400000;
+const IDLE_TTL_MS = 90 * DAY_MS;
+const HARD_TTL_MS = 180 * DAY_MS;
+
+async function sha256Hex(str) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function getIpHash(request) {
+  const ip = request.headers.get("cf-connecting-ip") || "";
+  if (!ip) return "";
+  return (await sha256Hex(ip)).slice(0, 24);
+}
+
+async function makeShortId(str, len = 6) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+  const bytes = new Uint8Array(buf);
+  let id = "";
+  for (let i = 0; i < len; i++) {
+    id += ALPHABET[bytes[i] % ALPHABET.length];
+  }
+  return id;
+}
+
+async function cleanupExpiredBuilds(db) {
+  const now = Date.now();
+  const idleCutoff = now - IDLE_TTL_MS;
+  const hardCutoff = now - HARD_TTL_MS;
+  const oldBucket = Math.floor(now / DAY_MS) - 2;
+
+  await db
+    .prepare("DELETE FROM builds WHERE created_at < ? OR last_visited_at < ?")
+    .bind(hardCutoff, idleCutoff)
+    .run();
+
+  await db
+    .prepare("DELETE FROM ratelimits WHERE bucket < ?")
+    .bind(oldBucket)
+    .run();
+}
+
+async function checkRateLimit(db, ipHash, maxPerDay = 5) {
+  const key = ipHash || "unknown";
+  const bucket = Math.floor(Date.now() / DAY_MS);
+  const row = await db
+    .prepare("SELECT count FROM ratelimits WHERE ip_hash = ? AND bucket = ?")
+    .bind(key, bucket)
+    .first();
+
+  if (row && row.count >= maxPerDay) return false;
+
+  await db
+    .prepare(
+      "INSERT INTO ratelimits (ip_hash, bucket, count) VALUES (?, ?, 1) ON CONFLICT(ip_hash, bucket) DO UPDATE SET count = count + 1"
+    )
+    .bind(key, bucket)
+    .run();
+  return true;
+}
+
+export async function onRequestGet({ request, env, waitUntil }) {
+  if (!env.DB) return Response.json({ error: "DB binding missing" }, { status: 500 });
+
+  const now = Date.now();
+  const hardCutoff = now - HARD_TTL_MS;
+  const idleCutoff = now - IDLE_TTL_MS;
+
+  if (typeof waitUntil === "function") {
+    waitUntil(cleanupExpiredBuilds(env.DB));
+  }
+
+  const url = new URL(request.url);
+  const singleId = (url.searchParams.get("id") || "").trim();
+
+  if (singleId) {
+    if (!/^[A-Za-z0-9]{6}$/.test(singleId)) {
+      return Response.json({ error: "Invalid build ID" }, { status: 400 });
+    }
+    const row = await env.DB
+      .prepare("SELECT id, code FROM builds WHERE id = ? AND created_at >= ? AND last_visited_at >= ?")
+      .bind(singleId, hardCutoff, idleCutoff)
+      .first();
+
+    if (!row) return Response.json({ error: "Build not found or expired" }, { status: 404 });
+
+    if (typeof waitUntil === "function") {
+      waitUntil(
+        env.DB
+          .prepare("UPDATE builds SET last_visited_at = ? WHERE id = ?")
+          .bind(now, singleId)
+          .run()
+      );
+    }
+    return Response.json({ id: row.id, code: row.code });
+  }
+
+  const viewerIpHash = await getIpHash(request);
+  const mode = url.searchParams.get("mode");
+  const rawTags = (url.searchParams.get("tags") || url.searchParams.get("tag") || "").trim();
+  const q = (url.searchParams.get("q") || "").trim().toLowerCase();
+  const sort = url.searchParams.get("sort") === "new" ? "new" : "top";
+
+  const where = ["unlisted = 0", "created_at >= ?", "last_visited_at >= ?"];
+  const params = [hardCutoff, idleCutoff];
+
+  if (mode === "legacy" || mode === "fc") {
+    where.push("mode = ?");
+    params.push(mode);
+  }
+
+  if (rawTags) {
+    for (const t of rawTags.split(",")) {
+      const clean = t.trim();
+      if (clean && ALLOWED_TAGS.has(clean)) {
+        where.push("tags LIKE ?");
+        params.push(`%"${clean}"%`);
+      }
+    }
+  }
+
+  if (q) {
+    where.push("(LOWER(title) LIKE ? OR LOWER(author) LIKE ? OR LOWER(starter) LIKE ?)");
+    const like = `%${q}%`;
+    params.push(like, like, like);
+  }
+
+  const orderBy = sort === "new" ? "created_at DESC" : "upvotes DESC, created_at DESC";
+  const sql = `SELECT id, title, author, mode, starter, tags, notes, code, upvotes, created_at, ip_hash
+               FROM builds WHERE ${where.join(" AND ")} ORDER BY ${orderBy} LIMIT 50`;
+
+  const { results } = await env.DB.prepare(sql).bind(...params).all();
+  const builds = (results || []).map(({ ip_hash, ...r }) => ({
+    ...r,
+    tags: JSON.parse(r.tags || "[]"),
+    canDelete: Boolean(viewerIpHash && ip_hash && ip_hash === viewerIpHash),
+  }));
+
+  return Response.json({ builds });
+}
+
+export async function onRequestPost({ request, env, waitUntil }) {
+  if (!env.DB) return Response.json({ error: "DB binding missing" }, { status: 500 });
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  const rawCode = typeof body.code === "string" ? body.code.trim() : "";
+  if (!rawCode || rawCode.length > 4096) {
+    return Response.json({ error: "Invalid build code" }, { status: 400 });
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(rawCode);
+  } catch {
+    return Response.json({ error: "Build code must be valid JSON" }, { status: 400 });
+  }
+
+  const mode = parsed.mode === "fc" ? "fc" : "legacy";
+  const starter = mode === "fc" ? parsed.startPerk : parsed.startClass;
+  if (!starter || !Array.isArray(parsed.sel)) {
+    return Response.json({ error: "Build is missing a starting class/perk" }, { status: 400 });
+  }
+
+  const unlisted = body.unlisted ? 1 : 0;
+  if (!unlisted && parsed.cares) {
+    return Response.json({ error: "Sandbox (:3) builds cannot be published publicly" }, { status: 400 });
+  }
+
+  const now = Date.now();
+  const hardCutoff = now - HARD_TTL_MS;
+  const idleCutoff = now - IDLE_TTL_MS;
+
+  if (unlisted) {
+    const existing = await env.DB
+      .prepare("SELECT id FROM builds WHERE unlisted = 1 AND code = ? AND created_at >= ? AND last_visited_at >= ? LIMIT 1")
+      .bind(rawCode, hardCutoff, idleCutoff)
+      .first();
+    if (existing) {
+      const origin = new URL(request.url).origin;
+      return Response.json({ id: existing.id, url: `${origin}/b/${existing.id}` });
+    }
+  }
+
+  const ipHash = await getIpHash(request);
+  const allowed = await checkRateLimit(env.DB, ipHash, unlisted ? 25 : 5);
+  if (!allowed) {
+    return Response.json(
+      { error: "Daily upload limit reached (5 builds/day) - try again tomorrow" },
+      { status: 429 }
+    );
+  }
+
+  const title = (String(body.title || "").trim() || `${starter} Build`).slice(0, 48);
+  const author = (String(body.author || "").trim() || "Anonymous").slice(0, 24);
+  const notes = String(body.notes || "").trim().slice(0, 220);
+  const tags = Array.isArray(body.tags)
+    ? [...new Set(body.tags.filter((t) => ALLOWED_TAGS.has(t)))].slice(0, 4)
+    : [];
+
+  let id = await makeShortId(unlisted ? rawCode : `${rawCode}:${title}:${author}:${now}`, 6);
+  const clash = await env.DB.prepare("SELECT id FROM builds WHERE id = ?").bind(id).first();
+  if (clash) {
+    id = await makeShortId(`${id}:${Math.random()}`, 6);
+  }
+
+  await env.DB
+    .prepare(
+      "INSERT INTO builds (id, title, author, mode, starter, tags, notes, code, unlisted, upvotes, created_at, last_visited_at, ip_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)"
+    )
+    .bind(id, title, author, mode, starter, JSON.stringify(tags), notes, rawCode, unlisted, now, now, ipHash)
+    .run();
+
+  if (typeof waitUntil === "function") {
+    waitUntil(cleanupExpiredBuilds(env.DB));
+  }
+
+  const origin = new URL(request.url).origin;
+  return Response.json({ id, url: `${origin}/b/${id}` });
+}
+
+export async function onRequestDelete({ request, env }) {
+  if (!env.DB) return Response.json({ error: "DB binding missing" }, { status: 500 });
+
+  const url = new URL(request.url);
+  const id = (url.searchParams.get("id") || "").trim();
+  if (!/^[A-Za-z0-9]{6}$/.test(id)) {
+    return Response.json({ error: "Invalid build ID" }, { status: 400 });
+  }
+
+  const row = await env.DB
+    .prepare("SELECT ip_hash FROM builds WHERE id = ?")
+    .bind(id)
+    .first();
+  if (!row) return Response.json({ error: "Build not found" }, { status: 404 });
+
+  const viewerIpHash = await getIpHash(request);
+  if (!row.ip_hash || row.ip_hash !== viewerIpHash) {
+    return Response.json({ error: "Only the original author IP can delete this build" }, { status: 403 });
+  }
+
+  await env.DB.prepare("DELETE FROM builds WHERE id = ?").bind(id).run();
+  return Response.json({ deleted: true, id });
+}
