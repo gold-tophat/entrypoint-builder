@@ -63,7 +63,7 @@ Actually, there are two separate keybinds for the website and .rbxl.
 | Input | Action |
 | :--- | :--- |
 | **Left Click (Node)** | Auto-path & unlock perk / Refund unlocked perk |
-| **T (Node) | Opens the wiki for that node if it has an entry. |
+| **T (Node)** | Opens the wiki for that node if it has an entry. |
 | **Click + Drag** / **`WASD`** / **Arrow Keys** | Pan across the skill tree canvas |
 | **Scroll Wheel** / **`+`** / **`-`** | Zoom in and out (centered on cursor) |
 | **`R`** | Reset canvas zoom and position |
