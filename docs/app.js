@@ -156,7 +156,7 @@ const state = {
   edges: [],
   perks: {},
   adj: {},
-  fcMaxPoints: 50,
+  fcMaxPoints: 49,
   combatMaxPoints: 8,
   fcStartPerks: { ...defaultFcStartPerks },
   startClass: "",
