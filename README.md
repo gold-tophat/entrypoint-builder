@@ -1,6 +1,6 @@
 # EntryPoint Builder
 
-A 100% client-side, interactive skill tree planner for the Roblox game **Entry Point**, usable on both PC as `.rbxl` and Mobile as [Web.](https://gold-tophat.github.io/entrypoint-builder/)
+A 100% client-side, interactive skill tree planner for the Roblox game **Entry Point**, usable on both PC as `.rbxl` and Mobile as [Web.](https://entrypoint-builder.pages.dev)
 
 > **Version 1.1** - Supports the **Entry Point Legacy** and **Entry Point Freelancer's Cut** skill tree, includes a Web Port.
 
@@ -50,7 +50,7 @@ A 100% client-side, interactive skill tree planner for the Roblox game **Entry P
 *(Everything runs 100% client-side, no server setup, API keys, or external plugins required.)*
 
 ### Website (PC, Mobile)
-1. [Open EntryPoint Builder.](https://gold-tophat.github.io/entrypoint-builder/)
+1. [Open EntryPoint Builder.](https://entrypoint-builder.pages.dev)
 2. That's about it.
 
 ---
@@ -100,6 +100,9 @@ Actually, there are two separate keybinds for the website and .rbxl.
 
 **Q: Does EntryPoint Builder have an official Discord/Community/Other Social Media?**  
 **A:** No. Moderating social media for me is a waste of time, but I do give permission for anyone out there to create community servers.
+
+**Q: Why not just register your own website instead of using GitHub?**  
+**A:** No purpose, the only benefit is a custom domain which I couldn't care less about
 
 **Q: Can I contribute or report a bug?**  
 **A:** Yes you can. Submit a pull-request or contact me on Discord with details. You may contact me if it is for a feature suggestion or bug report. Title your reports clearly or your report may not be handled.
