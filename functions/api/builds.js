@@ -15,6 +15,36 @@ const ALLOWED_TAGS = new Set([
   "Meta",
 ]);
 
+function getBlockedWords(env) {
+  if (typeof env?.BLOCKED_WORDS === "string" && env.BLOCKED_WORDS.trim()) {
+    return env.BLOCKED_WORDS.split(",")
+      .map((w) => w.trim().toLowerCase())
+      .filter(Boolean);
+  }
+  return [];
+}
+
+function containsProfanity(text, blockedWords) {
+  if (!text || !blockedWords.length) return false;
+  const lower = String(text).toLowerCase();
+  const deLeet = lower
+    .replace(/[@4]/g, "a")
+    .replace(/3/g, "e")
+    .replace(/[1!|]/g, "i")
+    .replace(/0/g, "o")
+    .replace(/[$5]/g, "s")
+    .replace(/7/g, "t");
+
+  const collapsed = deLeet.replace(/[^a-z]/g, "");
+  const tokens = deLeet.split(/[^a-z]+/).filter(Boolean);
+
+  for (const word of blockedWords) {
+    if (tokens.includes(word)) return true;
+    if (word.length >= 4 && collapsed.includes(word)) return true;
+  }
+  return false;
+}
+
 const DAY_MS = 86400000;
 const IDLE_TTL_MS = 90 * DAY_MS;
 const HARD_TTL_MS = 180 * DAY_MS;
@@ -189,6 +219,23 @@ export async function onRequestPost({ request, env, waitUntil }) {
     return Response.json({ error: "Sandbox (:3) builds cannot be published publicly" }, { status: 400 });
   }
 
+  const title = (String(body.title || "").trim() || `${starter} Build`).slice(0, 48);
+  const author = (String(body.author || "").trim() || "Anonymous").slice(0, 24);
+  const notes = String(body.notes || "").trim().slice(0, 220);
+  const blockedWords = getBlockedWords(env);
+
+  if (
+    !unlisted &&
+    (containsProfanity(title, blockedWords) ||
+      containsProfanity(author, blockedWords) ||
+      containsProfanity(notes, blockedWords))
+  ) {
+    return Response.json(
+      { error: "Keep the build title, author name, and notes clean." },
+      { status: 400 }
+    );
+  }
+
   const now = Date.now();
   const hardCutoff = now - HARD_TTL_MS;
   const idleCutoff = now - IDLE_TTL_MS;
@@ -208,14 +255,11 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const allowed = await checkRateLimit(env.DB, ipHash, unlisted ? 25 : 5);
   if (!allowed) {
     return Response.json(
-      { error: "Daily upload limit reached (5 builds/day) - try again tomorrow" },
+      { error: "Daily upload limit reached (5 builds/day) — try again tomorrow" },
       { status: 429 }
     );
   }
 
-  const title = (String(body.title || "").trim() || `${starter} Build`).slice(0, 48);
-  const author = (String(body.author || "").trim() || "Anonymous").slice(0, 24);
-  const notes = String(body.notes || "").trim().slice(0, 220);
   const tags = Array.isArray(body.tags)
     ? [...new Set(body.tags.filter((t) => ALLOWED_TAGS.has(t)))].slice(0, 4)
     : [];
