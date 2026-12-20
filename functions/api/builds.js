@@ -324,8 +324,17 @@ export async function onRequestPost({ request, env, waitUntil }) {
   }
 
   const unlisted = body.unlisted ? 1 : 0;
-  if (!unlisted && parsed.cares) {
-    return Response.json({ error: "Sandbox (:3) builds cannot be published publicly" }, { status: 400 });
+  if (!unlisted) {
+    const { results: cfgRows } = await env.DB
+      .prepare("SELECT key, value FROM settings WHERE key IN ('publish_locked', 'lock_reason')")
+      .all();
+    const cfg = Object.fromEntries((cfgRows || []).map((r) => [r.key, r.value]));
+    if (cfg.publish_locked === "1") {
+      return Response.json(
+        { error: cfg.lock_reason || "Community build publishing is currently disabled, this could be due to maintenance, for now, resort to alternatives such as build codes." },
+        { status: 403 }
+      );
+    }
   }
 
   const title = (String(body.title || "").trim() || `${starter} Build`).slice(0, 48);
