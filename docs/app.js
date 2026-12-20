@@ -32,6 +32,9 @@ let inspectedTouchId = null;
 let hoveredTargetId = null;
 let lastPointerType = "mouse";
 
+let titleTapCount = 0;
+let lastTitleTap = 0;
+
 function clearTouchInspect() {
   inspectedTouchId = null;
   hideTooltip();
@@ -1383,6 +1386,231 @@ function openCommunityModal(defaultTab = "browse") {
   else renderBrowse();
 }
 
+function openAdminModal() {
+  modalCard.classList.add("wide-card");
+  setModalHeader("Admin Build Moderation");
+  modalBody.innerHTML = "";
+
+  const adminKeyStorage = "ep-builder:admin-key";
+  let savedKey = sessionStorage.getItem(adminKeyStorage) || "";
+
+  const renderLogin = (errMsg = "") => {
+    modalBody.innerHTML = "";
+    const sub = document.createElement("div");
+    sub.className = "studio-sub";
+    sub.textContent = "Enter your Cloudflare ADMIN_KEY to manage and bulk-delete builds.";
+
+    const keyInput = document.createElement("input");
+    keyInput.type = "password";
+    keyInput.className = "io-input";
+    keyInput.placeholder = "ADMIN_KEY";
+    keyInput.value = savedKey;
+
+    const msg = document.createElement("div");
+    msg.id = "modal-msg";
+    msg.textContent = errMsg;
+
+    const unlockBtn = document.createElement("button");
+    unlockBtn.type = "button";
+    unlockBtn.className = "rbxl-btn rbxl-btn-wide";
+    unlockBtn.textContent = "Unlock Moderation";
+
+    const submitKey = () => {
+      savedKey = keyInput.value.trim();
+      if (!savedKey) return;
+      sessionStorage.setItem(adminKeyStorage, savedKey);
+      renderManager();
+    };
+
+    unlockBtn.addEventListener("click", submitKey);
+    keyInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") submitKey();
+    });
+
+    modalBody.append(sub, keyInput, msg, unlockBtn);
+    keyInput.focus();
+  };
+
+  const renderManager = () => {
+    modalBody.innerHTML = "";
+    let includeUnlisted = false;
+    const checkedIds = new Set();
+    let currentBuilds = [];
+
+    const bar = document.createElement("div");
+    bar.className = "comm-row";
+
+    const selectAllBtn = document.createElement("button");
+    selectAllBtn.type = "button";
+    selectAllBtn.className = "comm-pill";
+    selectAllBtn.textContent = "Select All";
+
+    const unlistedBtn = document.createElement("button");
+    unlistedBtn.type = "button";
+    unlistedBtn.className = "comm-pill";
+    unlistedBtn.textContent = "Unlisted: Hidden";
+
+    const delSelectedBtn = document.createElement("button");
+    delSelectedBtn.type = "button";
+    delSelectedBtn.className = "comm-pill rbxl-btn-danger";
+    delSelectedBtn.textContent = "Delete Selected (0)";
+
+    let confirmArmed = false;
+    const syncDelBtn = () => {
+      confirmArmed = false;
+      delSelectedBtn.textContent = `Delete Selected (${checkedIds.size})`;
+      delSelectedBtn.disabled = checkedIds.size === 0;
+    };
+
+    const searchInput = document.createElement("input");
+    searchInput.type = "text";
+    searchInput.className = "comm-search";
+    searchInput.placeholder = "Filter by title, author, starter, or 6-char ID...";
+
+    const listEl = document.createElement("div");
+    listEl.className = "comm-list";
+
+    const loadAdminBuilds = async () => {
+      listEl.innerHTML = `<div class="studio-sub">Loading builds...</div>`;
+      checkedIds.clear();
+      syncDelBtn();
+
+      try {
+        const params = new URLSearchParams({ admin: "1" });
+        if (includeUnlisted) params.set("unlisted", "1");
+        if (searchInput.value.trim()) params.set("q", searchInput.value.trim());
+
+        const res = await fetch(`./api/builds?${params.toString()}`, {
+          headers: { "x-admin-key": savedKey },
+        });
+        if (res.status === 401) {
+          sessionStorage.removeItem(adminKeyStorage);
+          renderLogin("Invalid ADMIN_KEY.");
+          return;
+        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const { builds } = await res.json();
+        currentBuilds = builds || [];
+        listEl.innerHTML = "";
+
+        if (!currentBuilds.length) {
+          listEl.innerHTML = `<div class="studio-sub">No builds found.</div>`;
+          return;
+        }
+
+        for (const b of currentBuilds) {
+          const card = document.createElement("div");
+          card.className = "comm-card admin-row";
+
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.className = "admin-check";
+
+          const toggleRow = (forceState) => {
+            const next = typeof forceState === "boolean" ? forceState : !checkedIds.has(b.id);
+            cb.checked = next;
+            if (next) checkedIds.add(b.id);
+            else checkedIds.delete(b.id);
+            card.classList.toggle("checked", next);
+            syncDelBtn();
+          };
+
+          cb.addEventListener("click", (e) => {
+            e.stopPropagation();
+            toggleRow(cb.checked);
+          });
+          card.addEventListener("click", () => toggleRow());
+
+          const infoWrap = document.createElement("div");
+          infoWrap.style.flex = "1";
+
+          const titleEl = document.createElement("div");
+          titleEl.className = "comm-card-title";
+          titleEl.textContent = `${b.title} [${b.id}]${b.unlisted ? " (Unlisted)" : ""}`;
+
+          const metaEl = document.createElement("div");
+          metaEl.className = "comm-card-meta";
+          const modeLabel = b.mode === "fc" ? "FC" : "Legacy";
+          metaEl.textContent = `${modeLabel} • ${b.starter} • by ${b.author} • ▲ ${b.upvotes}`;
+
+          infoWrap.append(titleEl, metaEl);
+          if (b.notes) {
+            const notesEl = document.createElement("div");
+            notesEl.className = "comm-card-notes";
+            notesEl.textContent = b.notes;
+            infoWrap.appendChild(notesEl);
+          }
+
+          card.append(cb, infoWrap);
+          listEl.appendChild(card);
+        }
+      } catch (err) {
+        listEl.innerHTML = `<div class="studio-sub">Error: ${err.message}</div>`;
+      }
+    };
+
+    selectAllBtn.addEventListener("click", () => {
+      const allSelected = currentBuilds.length > 0 && checkedIds.size === currentBuilds.length;
+      for (const row of listEl.querySelectorAll(".admin-row")) {
+        const cb = row.querySelector(".admin-check");
+        if (cb && cb.checked === allSelected) row.click();
+      }
+    });
+
+    unlistedBtn.addEventListener("click", () => {
+      includeUnlisted = !includeUnlisted;
+      unlistedBtn.classList.toggle("active", includeUnlisted);
+      unlistedBtn.textContent = includeUnlisted ? "Unlisted: Shown" : "Unlisted: Hidden";
+      loadAdminBuilds();
+    });
+
+    delSelectedBtn.addEventListener("click", async () => {
+      if (!checkedIds.size) return;
+      if (!confirmArmed) {
+        confirmArmed = true;
+        delSelectedBtn.textContent = `Confirm Delete (${checkedIds.size})?`;
+        setTimeout(() => {
+          if (confirmArmed) syncDelBtn();
+        }, 3000);
+        return;
+      }
+
+      delSelectedBtn.disabled = true;
+      delSelectedBtn.textContent = "Deleting...";
+      try {
+        const res = await fetch("./api/builds", {
+          method: "DELETE",
+          headers: {
+            "content-type": "application/json",
+            "x-admin-key": savedKey,
+          },
+          body: JSON.stringify({ ids: [...checkedIds] }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        await loadAdminBuilds();
+      } catch (err) {
+        delSelectedBtn.textContent = `Failed (${err.message})`;
+        setTimeout(syncDelBtn, 2500);
+      }
+    });
+
+    let searchTimer = null;
+    searchInput.addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(loadAdminBuilds, 250);
+    });
+
+    bar.append(selectAllBtn, unlistedBtn, delSelectedBtn);
+    modalBody.append(bar, searchInput, listEl);
+    syncDelBtn();
+    loadAdminBuilds();
+  };
+
+  modalEl.hidden = false;
+  if (savedKey) renderManager();
+  else renderLogin();
+}
 
 function renderWikiRichText(raw) {
   let html = String(raw || "").replace(/<br\s*\/?>/gi, "\n");
@@ -2333,10 +2561,29 @@ document.getElementById("btn-community").addEventListener("click", () => openCom
 resetBtn?.addEventListener("click", fitCamera);
 window.epBuilder = { exportBuild, importBuild, switchMode, state, refreshVisuals };
 
+modalTitle.addEventListener("click", () => {
+  if (modalTitle.textContent !== "Community Builds") return;
+  const now = performance.now();
+  titleTapCount = now - lastTitleTap < 600 ? titleTapCount + 1 : 1;
+  lastTitleTap = now;
+  if (titleTapCount >= 5) {
+    titleTapCount = 0;
+    openAdminModal();
+  }
+});
+
 async function init() {
-  if (await loadShareHash()) return;
-  if (await loadAutosave()) return;
-  await switchMode("legacy", false);
+  const openAdmin = location.hash === "#admin";
+  if (await loadShareHash()) {
+    if (openAdmin) openAdminModal();
+    return;
+  }
+  if (await loadAutosave()) {
+    if (openAdmin) openAdminModal();
+    return;
+  }
+  await switchMode("legacy", openAdmin);
+  if (openAdmin) openAdminModal();
 }
 
 init().catch((err) => {
