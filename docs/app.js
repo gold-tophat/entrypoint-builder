@@ -1008,6 +1008,14 @@ function openCommunityModal(defaultTab = "browse") {
   setModalHeader("Community Builds");
   modalBody.innerHTML = "";
 
+  const bannerBox = document.createElement("div");
+  bannerBox.className = "settings-hint-box";
+  bannerBox.style.marginTop = "0";
+  bannerBox.style.minHeight = "auto";
+  bannerBox.hidden = true;
+
+  let adminCfg = { publishLocked: false, lockReason: "", bannerMsg: "" };
+
   const tabs = document.createElement("div");
   tabs.className = "comm-tabs";
 
@@ -1029,6 +1037,7 @@ function openCommunityModal(defaultTab = "browse") {
   viewWrap.style.display = "flex";
   viewWrap.style.flexDirection = "column";
   viewWrap.style.gap = "8px";
+
   const renderBrowse = () => {
     browseTab.classList.add("active");
     publishTab.classList.remove("active");
@@ -1099,8 +1108,7 @@ function openCommunityModal(defaultTab = "browse") {
 
     const listEl = document.createElement("div");
     listEl.className = "comm-list";
-
-    const loadBuilds = async () => {
+        const loadBuilds = async () => {
       listEl.innerHTML = `<div class="studio-sub">Loading builds...</div>`;
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 6000);
@@ -1282,10 +1290,19 @@ function openCommunityModal(defaultTab = "browse") {
     viewWrap.append(filters, listEl);
     loadBuilds();
   };
-   const renderPublish = () => {
+  const renderPublish = () => {
     publishTab.classList.add("active");
     browseTab.classList.remove("active");
     viewWrap.innerHTML = "";
+
+    if (adminCfg.publishLocked) {
+      const lockNotice = document.createElement("div");
+      lockNotice.className = "studio-sub-light";
+      lockNotice.textContent =
+        adminCfg.lockReason || "Community build publishing is currently locked by an admin.";
+      viewWrap.appendChild(lockNotice);
+      return;
+    }
 
     if (!state.rootId) {
       viewWrap.innerHTML = `<div class="studio-sub-light">Pick a starting class or specialization on the tree before publishing a build.</div>`;
@@ -1379,12 +1396,32 @@ function openCommunityModal(defaultTab = "browse") {
   browseTab.addEventListener("click", renderBrowse);
   publishTab.addEventListener("click", renderPublish);
 
-  modalBody.append(tabs, viewWrap);
+  modalBody.append(bannerBox, tabs, viewWrap);
   modalEl.hidden = false;
 
   if (defaultTab === "publish") renderPublish();
   else renderBrowse();
+
+  fetch("./api/admin")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((cfg) => {
+      if (!cfg) return;
+      adminCfg = {
+        publishLocked: Boolean(cfg.publishLocked),
+        lockReason: cfg.lockReason || "",
+        bannerMsg: cfg.bannerMsg || "",
+      };
+      if (adminCfg.bannerMsg) {
+        bannerBox.textContent = adminCfg.bannerMsg;
+        bannerBox.hidden = false;
+      }
+      if (publishTab.classList.contains("active") && adminCfg.publishLocked) {
+        renderPublish();
+      }
+    })
+    .catch(() => {});
 }
+
 
 function openAdminModal() {
   modalCard.classList.add("wide-card");
@@ -1398,7 +1435,7 @@ function openAdminModal() {
     modalBody.innerHTML = "";
     const sub = document.createElement("div");
     sub.className = "studio-sub";
-    sub.textContent = "Enter your Cloudflare ADMIN_KEY to manage and bulk-delete builds.";
+    sub.textContent = "Enter your Cloudflare ADMIN_KEY to manage builds and controls.";
 
     const keyInput = document.createElement("input");
     keyInput.type = "password";
@@ -1419,7 +1456,7 @@ function openAdminModal() {
       savedKey = keyInput.value.trim();
       if (!savedKey) return;
       sessionStorage.setItem(adminKeyStorage, savedKey);
-      renderManager();
+      renderShell();
     };
 
     unlockBtn.addEventListener("click", submitKey);
@@ -1431,184 +1468,339 @@ function openAdminModal() {
     keyInput.focus();
   };
 
-  const renderManager = () => {
+  const renderShell = () => {
     modalBody.innerHTML = "";
-    let includeUnlisted = false;
-    const checkedIds = new Set();
-    let currentBuilds = [];
 
-    const bar = document.createElement("div");
-    bar.className = "comm-row";
+    const tabs = document.createElement("div");
+    tabs.className = "comm-tabs";
 
-    const selectAllBtn = document.createElement("button");
-    selectAllBtn.type = "button";
-    selectAllBtn.className = "comm-pill";
-    selectAllBtn.textContent = "Select All";
+    const buildsTab = document.createElement("button");
+    buildsTab.type = "button";
+    buildsTab.className = "rbxl-btn active";
+    buildsTab.textContent = "Builds";
 
-    const unlistedBtn = document.createElement("button");
-    unlistedBtn.type = "button";
-    unlistedBtn.className = "comm-pill";
-    unlistedBtn.textContent = "Unlisted: Hidden";
+    const controlsTab = document.createElement("button");
+    controlsTab.type = "button";
+    controlsTab.className = "rbxl-btn";
+    controlsTab.textContent = "Controls";
 
-    const delSelectedBtn = document.createElement("button");
-    delSelectedBtn.type = "button";
-    delSelectedBtn.className = "comm-pill rbxl-btn-danger";
-    delSelectedBtn.textContent = "Delete Selected (0)";
+    tabs.append(buildsTab, controlsTab);
 
-    let confirmArmed = false;
-    const syncDelBtn = () => {
-      confirmArmed = false;
-      delSelectedBtn.textContent = `Delete Selected (${checkedIds.size})`;
-      delSelectedBtn.disabled = checkedIds.size === 0;
-    };
+    const viewWrap = document.createElement("div");
+    viewWrap.style.width = "100%";
+    viewWrap.style.flex = "1";
+    viewWrap.style.display = "flex";
+    viewWrap.style.flexDirection = "column";
+    viewWrap.style.gap = "8px";
 
-    const searchInput = document.createElement("input");
-    searchInput.type = "text";
-    searchInput.className = "comm-search";
-    searchInput.placeholder = "Filter by title, author, starter, or 6-char ID...";
+    const renderBuildsTab = () => {
+      buildsTab.classList.add("active");
+      controlsTab.classList.remove("active");
+      viewWrap.innerHTML = "";
 
-    const listEl = document.createElement("div");
-    listEl.className = "comm-list";
+      let includeUnlisted = false;
+      const checkedIds = new Set();
+      let currentBuilds = [];
 
-    const loadAdminBuilds = async () => {
-      listEl.innerHTML = `<div class="studio-sub">Loading builds...</div>`;
-      checkedIds.clear();
-      syncDelBtn();
+      const bar = document.createElement("div");
+      bar.className = "comm-row";
 
-      try {
-        const params = new URLSearchParams({ admin: "1" });
-        if (includeUnlisted) params.set("unlisted", "1");
-        if (searchInput.value.trim()) params.set("q", searchInput.value.trim());
+      const selectAllBtn = document.createElement("button");
+      selectAllBtn.type = "button";
+      selectAllBtn.className = "comm-pill";
+      selectAllBtn.textContent = "Select All";
 
-        const res = await fetch(`./api/builds?${params.toString()}`, {
-          headers: { "x-admin-key": savedKey },
-        });
-        if (res.status === 401) {
-          sessionStorage.removeItem(adminKeyStorage);
-          renderLogin("Invalid ADMIN_KEY.");
-          return;
-        }
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const unlistedBtn = document.createElement("button");
+      unlistedBtn.type = "button";
+      unlistedBtn.className = "comm-pill";
+      unlistedBtn.textContent = "Unlisted: Hidden";
 
-        const { builds } = await res.json();
-        currentBuilds = builds || [];
-        listEl.innerHTML = "";
+      const delSelectedBtn = document.createElement("button");
+      delSelectedBtn.type = "button";
+      delSelectedBtn.className = "comm-pill rbxl-btn-danger";
+      delSelectedBtn.textContent = "Delete Selected (0)";
 
-        if (!currentBuilds.length) {
-          listEl.innerHTML = `<div class="studio-sub">No builds found.</div>`;
-          return;
-        }
+      let confirmArmed = false;
+      const syncDelBtn = () => {
+        confirmArmed = false;
+        delSelectedBtn.textContent = `Delete Selected (${checkedIds.size})`;
+        delSelectedBtn.disabled = checkedIds.size === 0;
+      };
 
-        for (const b of currentBuilds) {
-          const card = document.createElement("div");
-          card.className = "comm-card admin-row";
+      const searchInput = document.createElement("input");
+      searchInput.type = "text";
+      searchInput.className = "comm-search";
+      searchInput.placeholder = "Filter by title, author, starter, or 6-char ID...";
 
-          const cb = document.createElement("input");
-          cb.type = "checkbox";
-          cb.className = "admin-check";
+      const listEl = document.createElement("div");
+      listEl.className = "comm-list";
 
-          const toggleRow = (forceState) => {
-            const next = typeof forceState === "boolean" ? forceState : !checkedIds.has(b.id);
-            cb.checked = next;
-            if (next) checkedIds.add(b.id);
-            else checkedIds.delete(b.id);
-            card.classList.toggle("checked", next);
-            syncDelBtn();
-          };
+      const loadAdminBuilds = async () => {
+        listEl.innerHTML = `<div class="studio-sub">Loading builds...</div>`;
+        checkedIds.clear();
+        syncDelBtn();
 
-          cb.addEventListener("click", (e) => {
-            e.stopPropagation();
-            toggleRow(cb.checked);
+        try {
+          const params = new URLSearchParams({ admin: "1" });
+          if (includeUnlisted) params.set("unlisted", "1");
+          if (searchInput.value.trim()) params.set("q", searchInput.value.trim());
+
+          const res = await fetch(`./api/builds?${params.toString()}`, {
+            headers: { "x-admin-key": savedKey },
           });
-          card.addEventListener("click", () => toggleRow());
+          if (res.status === 401) {
+            sessionStorage.removeItem(adminKeyStorage);
+            renderLogin("Invalid ADMIN_KEY.");
+            return;
+          }
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
-          const infoWrap = document.createElement("div");
-          infoWrap.style.flex = "1";
+          const { builds } = await res.json();
+          currentBuilds = builds || [];
+          listEl.innerHTML = "";
 
-          const titleEl = document.createElement("div");
-          titleEl.className = "comm-card-title";
-          titleEl.textContent = `${b.title} [${b.id}]${b.unlisted ? " (Unlisted)" : ""}`;
-
-          const metaEl = document.createElement("div");
-          metaEl.className = "comm-card-meta";
-          const modeLabel = b.mode === "fc" ? "FC" : "Legacy";
-          metaEl.textContent = `${modeLabel} • ${b.starter} • by ${b.author} • ▲ ${b.upvotes}`;
-
-          infoWrap.append(titleEl, metaEl);
-          if (b.notes) {
-            const notesEl = document.createElement("div");
-            notesEl.className = "comm-card-notes";
-            notesEl.textContent = b.notes;
-            infoWrap.appendChild(notesEl);
+          if (!currentBuilds.length) {
+            listEl.innerHTML = `<div class="studio-sub">No builds found.</div>`;
+            return;
           }
 
-          card.append(cb, infoWrap);
-          listEl.appendChild(card);
+          for (const b of currentBuilds) {
+            const card = document.createElement("div");
+            card.className = "comm-card admin-row";
+
+            const cb = document.createElement("input");
+            cb.type = "checkbox";
+            cb.className = "admin-check";
+
+            const toggleRow = (forceState) => {
+              const next = typeof forceState === "boolean" ? forceState : !checkedIds.has(b.id);
+              cb.checked = next;
+              if (next) checkedIds.add(b.id);
+              else checkedIds.delete(b.id);
+              card.classList.toggle("checked", next);
+              syncDelBtn();
+            };
+
+            cb.addEventListener("click", (e) => {
+              e.stopPropagation();
+              toggleRow(cb.checked);
+            });
+            card.addEventListener("click", () => toggleRow());
+
+            const infoWrap = document.createElement("div");
+            infoWrap.style.flex = "1";
+
+            const titleEl = document.createElement("div");
+            titleEl.className = "comm-card-title";
+            titleEl.textContent = `${b.title} [${b.id}]${b.unlisted ? " (Unlisted)" : ""}`;
+
+            const metaEl = document.createElement("div");
+            metaEl.className = "comm-card-meta";
+            const modeLabel = b.mode === "fc" ? "FC" : "Legacy";
+            metaEl.textContent = `${modeLabel} • ${b.starter} • by ${b.author} • ▲ ${b.upvotes}`;
+
+            infoWrap.append(titleEl, metaEl);
+            if (b.notes) {
+              const notesEl = document.createElement("div");
+              notesEl.className = "comm-card-notes";
+              notesEl.textContent = b.notes;
+              infoWrap.appendChild(notesEl);
+            }
+
+            card.append(cb, infoWrap);
+            listEl.appendChild(card);
+          }
+        } catch (err) {
+          listEl.innerHTML = `<div class="studio-sub">Error: ${err.message}</div>`;
         }
-      } catch (err) {
-        listEl.innerHTML = `<div class="studio-sub">Error: ${err.message}</div>`;
-      }
+      };
+
+      selectAllBtn.addEventListener("click", () => {
+        const allSelected = currentBuilds.length > 0 && checkedIds.size === currentBuilds.length;
+        for (const row of listEl.querySelectorAll(".admin-row")) {
+          const cb = row.querySelector(".admin-check");
+          if (cb && cb.checked === allSelected) row.click();
+        }
+      });
+
+      unlistedBtn.addEventListener("click", () => {
+        includeUnlisted = !includeUnlisted;
+        unlistedBtn.classList.toggle("active", includeUnlisted);
+        unlistedBtn.textContent = includeUnlisted ? "Unlisted: Shown" : "Unlisted: Hidden";
+        loadAdminBuilds();
+      });
+
+      delSelectedBtn.addEventListener("click", async () => {
+        if (!checkedIds.size) return;
+        if (!confirmArmed) {
+          confirmArmed = true;
+          delSelectedBtn.textContent = `Confirm Delete (${checkedIds.size})?`;
+          setTimeout(() => {
+            if (confirmArmed) syncDelBtn();
+          }, 3000);
+          return;
+        }
+
+        delSelectedBtn.disabled = true;
+        delSelectedBtn.textContent = "Deleting...";
+        try {
+          const res = await fetch("./api/builds", {
+            method: "DELETE",
+            headers: {
+              "content-type": "application/json",
+              "x-admin-key": savedKey,
+            },
+            body: JSON.stringify({ ids: [...checkedIds] }),
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          await loadAdminBuilds();
+        } catch (err) {
+          delSelectedBtn.textContent = `Failed (${err.message})`;
+          setTimeout(syncDelBtn, 2500);
+        }
+      });
+
+      let searchTimer = null;
+      searchInput.addEventListener("input", () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(loadAdminBuilds, 250);
+      });
+
+      bar.append(selectAllBtn, unlistedBtn, delSelectedBtn);
+      viewWrap.append(bar, searchInput, listEl);
+      syncDelBtn();
+      loadAdminBuilds();
+    };
+    const renderControlsTab = async () => {
+      controlsTab.classList.add("active");
+      buildsTab.classList.remove("active");
+      viewWrap.innerHTML = `<div class="studio-sub">Loading controls...</div>`;
+
+      let publishLocked = false;
+      let lockReason = "";
+      let bannerMsg = "";
+
+      try {
+        const res = await fetch("./api/admin");
+        if (res.ok) {
+          const data = await res.json();
+          publishLocked = Boolean(data.publishLocked);
+          lockReason = data.lockReason || "";
+          bannerMsg = data.bannerMsg || "";
+        }
+      } catch {}
+
+      viewWrap.innerHTML = "";
+      const form = document.createElement("div");
+      form.className = "comm-form";
+
+      const lockToggle = document.createElement("button");
+      lockToggle.type = "button";
+      lockToggle.className = "rbxl-btn rbxl-btn-wide";
+      const syncLockBtn = () => {
+        lockToggle.textContent = publishLocked ? "Publishing: LOCKED" : "Publishing: Open";
+        lockToggle.classList.toggle("rbxl-btn-danger", publishLocked);
+      };
+      syncLockBtn();
+      lockToggle.addEventListener("click", () => {
+        publishLocked = !publishLocked;
+        syncLockBtn();
+      });
+
+      const reasonIn = document.createElement("input");
+      reasonIn.type = "text";
+      reasonIn.maxLength = 180;
+      reasonIn.placeholder = "Lockdown reason (shown when publishing is locked)";
+      reasonIn.value = lockReason;
+
+      const bannerIn = document.createElement("input");
+      bannerIn.type = "text";
+      bannerIn.maxLength = 180;
+      bannerIn.placeholder = "Community banner message (leave empty to hide)";
+      bannerIn.value = bannerMsg;
+
+      const msg = document.createElement("div");
+      msg.id = "modal-msg";
+
+      const postAdminAction = async (payload, onSuccess) => {
+        msg.textContent = "Working...";
+        try {
+          const res = await fetch("./api/admin", {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-admin-key": savedKey,
+            },
+            body: JSON.stringify(payload),
+          });
+          if (res.status === 401) {
+            sessionStorage.removeItem(adminKeyStorage);
+            renderLogin("Invalid ADMIN_KEY.");
+            return;
+          }
+          const out = await res.json();
+          if (!res.ok) throw new Error(out.error || `HTTP ${res.status}`);
+          onSuccess(out);
+        } catch (err) {
+          msg.textContent = err.message;
+        }
+      };
+
+      const saveBtn = document.createElement("button");
+      saveBtn.type = "button";
+      saveBtn.className = "rbxl-btn rbxl-btn-wide";
+      saveBtn.textContent = "Save Controls";
+      saveBtn.addEventListener("click", () => {
+        postAdminAction(
+          {
+            action: "save_settings",
+            publishLocked,
+            lockReason: reasonIn.value,
+            bannerMsg: bannerIn.value,
+          },
+          () => {
+            msg.textContent = "Controls saved.";
+          }
+        );
+      });
+
+      const actionRow = document.createElement("div");
+      actionRow.className = "comm-row";
+
+      const clearLimitsBtn = document.createElement("button");
+      clearLimitsBtn.type = "button";
+      clearLimitsBtn.className = "comm-pill";
+      clearLimitsBtn.textContent = "Clear Rate Limits";
+      clearLimitsBtn.addEventListener("click", () => {
+        postAdminAction({ action: "clear_ratelimits" }, (out) => {
+          msg.textContent = out.message || "Rate limits cleared.";
+        });
+      });
+
+      const purgeBtn = document.createElement("button");
+      purgeBtn.type = "button";
+      purgeBtn.className = "comm-pill";
+      purgeBtn.textContent = "Purge Expired Builds";
+      purgeBtn.addEventListener("click", () => {
+        postAdminAction({ action: "purge_expired" }, (out) => {
+          msg.textContent = `Purged ${out.deleted || 0} expired build(s).`;
+        });
+      });
+
+      actionRow.append(clearLimitsBtn, purgeBtn);
+      form.append(lockToggle, reasonIn, bannerIn, saveBtn, actionRow, msg);
+      viewWrap.appendChild(form);
     };
 
-    selectAllBtn.addEventListener("click", () => {
-      const allSelected = currentBuilds.length > 0 && checkedIds.size === currentBuilds.length;
-      for (const row of listEl.querySelectorAll(".admin-row")) {
-        const cb = row.querySelector(".admin-check");
-        if (cb && cb.checked === allSelected) row.click();
-      }
-    });
+    buildsTab.addEventListener("click", renderBuildsTab);
+    controlsTab.addEventListener("click", renderControlsTab);
 
-    unlistedBtn.addEventListener("click", () => {
-      includeUnlisted = !includeUnlisted;
-      unlistedBtn.classList.toggle("active", includeUnlisted);
-      unlistedBtn.textContent = includeUnlisted ? "Unlisted: Shown" : "Unlisted: Hidden";
-      loadAdminBuilds();
-    });
-
-    delSelectedBtn.addEventListener("click", async () => {
-      if (!checkedIds.size) return;
-      if (!confirmArmed) {
-        confirmArmed = true;
-        delSelectedBtn.textContent = `Confirm Delete (${checkedIds.size})?`;
-        setTimeout(() => {
-          if (confirmArmed) syncDelBtn();
-        }, 3000);
-        return;
-      }
-
-      delSelectedBtn.disabled = true;
-      delSelectedBtn.textContent = "Deleting...";
-      try {
-        const res = await fetch("./api/builds", {
-          method: "DELETE",
-          headers: {
-            "content-type": "application/json",
-            "x-admin-key": savedKey,
-          },
-          body: JSON.stringify({ ids: [...checkedIds] }),
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        await loadAdminBuilds();
-      } catch (err) {
-        delSelectedBtn.textContent = `Failed (${err.message})`;
-        setTimeout(syncDelBtn, 2500);
-      }
-    });
-
-    let searchTimer = null;
-    searchInput.addEventListener("input", () => {
-      clearTimeout(searchTimer);
-      searchTimer = setTimeout(loadAdminBuilds, 250);
-    });
-
-    bar.append(selectAllBtn, unlistedBtn, delSelectedBtn);
-    modalBody.append(bar, searchInput, listEl);
-    syncDelBtn();
-    loadAdminBuilds();
+    modalBody.append(tabs, viewWrap);
+    renderBuildsTab();
   };
 
   modalEl.hidden = false;
-  if (savedKey) renderManager();
+  if (savedKey) renderShell();
   else renderLogin();
 }
 
