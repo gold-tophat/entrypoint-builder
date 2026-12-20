@@ -317,13 +317,21 @@ export async function onRequestPost({ request, env, waitUntil }) {
     return Response.json({ error: "Build code must be valid JSON" }, { status: 400 });
   }
 
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return Response.json({ error: "Malformed build payload" }, { status: 400 });
+  }
+
   const mode = parsed.mode === "fc" ? "fc" : "legacy";
   const starter = mode === "fc" ? parsed.startPerk : parsed.startClass;
-  if (!starter || !Array.isArray(parsed.sel)) {
+  if (typeof starter !== "string" || !starter.trim() || !Array.isArray(parsed.sel)) {
     return Response.json({ error: "Build is missing a starting class/perk" }, { status: 400 });
   }
 
   const unlisted = body.unlisted ? 1 : 0;
+  if (!unlisted && parsed.cares) {
+    return Response.json({ error: "Sandbox (:3) builds cannot be published publicly" }, { status: 400 });
+  }
+
   if (!unlisted) {
     const { results: cfgRows } = await env.DB
       .prepare("SELECT key, value FROM settings WHERE key IN ('publish_locked', 'lock_reason')")
@@ -331,13 +339,42 @@ export async function onRequestPost({ request, env, waitUntil }) {
     const cfg = Object.fromEntries((cfgRows || []).map((r) => [r.key, r.value]));
     if (cfg.publish_locked === "1") {
       return Response.json(
-        { error: cfg.lock_reason || "Community build publishing is currently disabled, this could be due to maintenance, for now, resort to alternatives such as build codes." },
+        { error: cfg.lock_reason || "Community build publishing is currently locked by an admin." },
         { status: 403 }
       );
     }
   }
 
-  const title = (String(body.title || "").trim() || `${starter} Build`).slice(0, 48);
+  const cleanStarter = starter.trim().slice(0, 40);
+  const cleanSel = parsed.sel
+    .filter((item) => Array.isArray(item) && item.length >= 1 && item.length <= 2)
+    .map((item) => item.map((n) => Number(n)).filter((n) => Number.isInteger(n) && n >= 0 && n <= 500))
+    .filter((item) => item.length >= 1)
+    .slice(0, 120);
+
+  const cleanCode = JSON.stringify(
+    mode === "fc"
+      ? {
+          ver: 1,
+          mode: "fc",
+          startPerk: cleanStarter,
+          cares: Boolean(parsed.cares),
+          sel: cleanSel,
+          combat: Array.isArray(parsed.combat)
+            ? [...new Set(parsed.combat.map((c) => String(c).trim().slice(0, 32)).filter(Boolean))].slice(0, 20)
+            : [],
+        }
+      : {
+          ver: 1,
+          mode: "legacy",
+          startClass: cleanStarter,
+          legends: Boolean(parsed.legends),
+          cares: Boolean(parsed.cares),
+          sel: cleanSel,
+        }
+  );
+
+  const title = (String(body.title || "").trim() || `${cleanStarter} Build`).slice(0, 48);
   const author = (String(body.author || "").trim() || "Anonymous").slice(0, 24);
   const notes = String(body.notes || "").trim().slice(0, 220);
 
@@ -363,7 +400,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
   if (unlisted) {
     const existing = await env.DB
       .prepare("SELECT id FROM builds WHERE unlisted = 1 AND code = ? AND created_at >= ? AND last_visited_at >= ? LIMIT 1")
-      .bind(rawCode, hardCutoff, idleCutoff)
+      .bind(cleanCode, hardCutoff, idleCutoff)
       .first();
     if (existing) {
       const origin = new URL(request.url).origin;
@@ -384,7 +421,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
     ? [...new Set(body.tags.filter((t) => ALLOWED_TAGS.has(t)))].slice(0, 4)
     : [];
 
-  let id = await makeShortId(unlisted ? rawCode : `${rawCode}:${title}:${author}:${now}`, 6);
+  let id = await makeShortId(unlisted ? cleanCode : `${cleanCode}:${title}:${author}:${now}`, 6);
   const clash = await env.DB.prepare("SELECT id FROM builds WHERE id = ?").bind(id).first();
   if (clash) {
     id = await makeShortId(`${id}:${Math.random()}`, 6);
@@ -394,7 +431,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
     .prepare(
       "INSERT INTO builds (id, title, author, mode, starter, tags, notes, code, unlisted, upvotes, created_at, last_visited_at, ip_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)"
     )
-    .bind(id, title, author, mode, starter, JSON.stringify(tags), notes, rawCode, unlisted, now, now, ipHash)
+    .bind(id, title, author, mode, cleanStarter, JSON.stringify(tags), notes, cleanCode, unlisted, now, now, ipHash)
     .run();
 
   if (typeof waitUntil === "function") {
