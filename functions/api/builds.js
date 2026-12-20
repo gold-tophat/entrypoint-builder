@@ -118,8 +118,35 @@ export async function onRequestGet({ request, env, waitUntil }) {
   }
 
   const url = new URL(request.url);
-  const singleId = (url.searchParams.get("id") || "").trim();
+  const adminKey = request.headers.get("x-admin-key") || "";
+  const isAdmin = Boolean(env.ADMIN_KEY && adminKey && adminKey === env.ADMIN_KEY);
 
+  if (url.searchParams.get("admin") === "1") {
+    if (!isAdmin) {
+      return Response.json({ error: "Invalid admin key" }, { status: 401 });
+    }
+    const includeUnlisted = url.searchParams.get("unlisted") === "1";
+    const q = (url.searchParams.get("q") || "").trim().toLowerCase();
+    const where = includeUnlisted ? ["1 = 1"] : ["unlisted = 0"];
+    const params = [];
+
+    if (q) {
+      where.push("(LOWER(title) LIKE ? OR LOWER(author) LIKE ? OR LOWER(starter) LIKE ? OR LOWER(id) LIKE ?)");
+      const like = `%${q}%`;
+      params.push(like, like, like, like);
+    }
+
+    const sql = `SELECT id, title, author, mode, starter, tags, notes, unlisted, upvotes, created_at
+                 FROM builds WHERE ${where.join(" AND ")} ORDER BY created_at DESC LIMIT 200`;
+    const { results } = await env.DB.prepare(sql).bind(...params).all();
+    const builds = (results || []).map((r) => ({
+      ...r,
+      tags: JSON.parse(r.tags || "[]"),
+    }));
+    return Response.json({ builds });
+  }
+
+  const singleId = (url.searchParams.get("id") || "").trim();
   if (singleId) {
     if (!/^[A-Za-z0-9]{6}$/.test(singleId)) {
       return Response.json({ error: "Invalid build ID" }, { status: 400 });
@@ -288,16 +315,38 @@ export async function onRequestPost({ request, env, waitUntil }) {
 export async function onRequestDelete({ request, env }) {
   if (!env.DB) return Response.json({ error: "DB binding missing" }, { status: 500 });
 
+  const adminKey = request.headers.get("x-admin-key") || "";
+  const isAdmin = Boolean(env.ADMIN_KEY && adminKey && adminKey === env.ADMIN_KEY);
+
   const url = new URL(request.url);
-  const id = (url.searchParams.get("id") || "").trim();
-  if (!/^[A-Za-z0-9]{6}$/.test(id)) {
-    return Response.json({ error: "Invalid build ID" }, { status: 400 });
+  let ids = [];
+  const singleId = (url.searchParams.get("id") || "").trim();
+
+  if (singleId) {
+    ids = [singleId];
+  } else {
+    try {
+      const body = await request.json();
+      if (Array.isArray(body?.ids)) ids = body.ids.map((x) => String(x).trim());
+    } catch {}
   }
 
-  const row = await env.DB
-    .prepare("SELECT ip_hash FROM builds WHERE id = ?")
-    .bind(id)
-    .first();
+  ids = [...new Set(ids)].filter((id) => /^[A-Za-z0-9]{6}$/.test(id)).slice(0, 100);
+  if (!ids.length) {
+    return Response.json({ error: "No valid build IDs provided" }, { status: 400 });
+  }
+
+  if (isAdmin) {
+    const placeholders = ids.map(() => "?").join(",");
+    await env.DB.prepare(`DELETE FROM builds WHERE id IN (${placeholders})`).bind(...ids).run();
+    return Response.json({ deleted: true, count: ids.length, ids });
+  }
+
+  if (ids.length > 1) {
+    return Response.json({ error: "Unauthorized bulk delete" }, { status: 403 });
+  }
+
+  const row = await env.DB.prepare("SELECT ip_hash FROM builds WHERE id = ?").bind(ids[0]).first();
   if (!row) return Response.json({ error: "Build not found" }, { status: 404 });
 
   const viewerIpHash = await getIpHash(request);
@@ -305,6 +354,6 @@ export async function onRequestDelete({ request, env }) {
     return Response.json({ error: "Only the original author IP can delete this build" }, { status: 403 });
   }
 
-  await env.DB.prepare("DELETE FROM builds WHERE id = ?").bind(id).run();
-  return Response.json({ deleted: true, id });
+  await env.DB.prepare("DELETE FROM builds WHERE id = ?").bind(ids[0]).run();
+  return Response.json({ deleted: true, count: 1, ids });
 }
