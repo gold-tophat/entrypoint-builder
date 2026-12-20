@@ -136,10 +136,11 @@ async function sha256Hex(str) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function getIpHash(request) {
+async function getIpHash(request, env) {
   const ip = request.headers.get("cf-connecting-ip") || "";
   if (!ip) return "";
-  return (await sha256Hex(ip)).slice(0, 24);
+  const salt = env?.IP_SALT || env?.ADMIN_KEY || "";
+  return (await sha256Hex(`${salt}:${ip}`)).slice(0, 24);
 }
 
 async function makeShortId(str, len = 6) {
@@ -251,7 +252,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
     return Response.json({ id: row.id, code: row.code });
   }
 
-  const viewerIpHash = await getIpHash(request);
+  const viewerIpHash = await getIpHash(request, env);
   const mode = url.searchParams.get("mode");
   const rawTags = (url.searchParams.get("tags") || url.searchParams.get("tag") || "").trim();
   const q = (url.searchParams.get("q") || "").trim().toLowerCase();
@@ -408,7 +409,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
     }
   }
 
-  const ipHash = await getIpHash(request);
+  const ipHash = await getIpHash(request, env);
   const allowed = await checkRateLimit(env.DB, ipHash, unlisted ? 25 : 5);
   if (!allowed) {
     return Response.json(
@@ -479,7 +480,7 @@ export async function onRequestDelete({ request, env }) {
   const row = await env.DB.prepare("SELECT ip_hash FROM builds WHERE id = ?").bind(ids[0]).first();
   if (!row) return Response.json({ error: "Build not found" }, { status: 404 });
 
-  const viewerIpHash = await getIpHash(request);
+  const viewerIpHash = await getIpHash(request, env);
   if (!row.ip_hash || row.ip_hash !== viewerIpHash) {
     return Response.json({ error: "Only the original author IP can delete this build" }, { status: 403 });
   }
