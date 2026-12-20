@@ -2,7 +2,7 @@
 
 A 100% client-side, interactive skill tree planner for the Roblox game **Entry Point**, usable on both PC as `.rbxl` and Mobile as [Web.](https://entrypoint-builder.pages.dev)
 
-> **Version 1.1** - Supports the **Entry Point Legacy** and **Entry Point Freelancer's Cut** skill tree, includes a Web Port.
+> **Version 1.2** - Supports the **Entry Point Legacy** and **Entry Point Freelancer's Cut** skill tree, includes a Web Port.
 
 ---
 
@@ -27,14 +27,15 @@ A 100% client-side, interactive skill tree planner for the Roblox game **Entry P
 * **Filtering:** Search comma-separated perk names (e.g., `speedhack, climber`) or toggle category filters (`Weapon`, `Class`, `Unique`) for Legacy and (`Minor`, `Major`) for FC to highlight matching nodes across the tree.
 * **Detailed Build Statistics:** Automatically calculates your hybrid class title, current level, spent points, unlocked Major Perks/Masteries, and stacked minor perk bonuses.
 * **Accurate Tooltips & Cinematic Mode:** Hover any node to view perk descriptions and affected weapons, or press `F2` to hide the HUD for clean screenshots.
+* **Community Builds:** Want to send a short-link to your friend, or even share it across the whole EP community? Here you go.
+  * **Notice**: The .rbxl will not allow you to publish builds for security reasons.
 * **Website:** A website so you don't have to open up Roblox Studio, this includes mobile support.
   * **Autosaving:** Local autosaving is included, in the case you refresh your builder page by accident.
   * **Link Sharing:** Automatically generates a link for you to share on sites like Discord and renders a preview card.
-  * **Community Builds:** Want to send a short-link to your friend, or even share it across the whole EP community? Here you go.
   * *Notice: The Website designs will not match with the .rbxl accurately, this is due to HTML/CSS limitations.*
 * **Freelancer's Cut Support:** Released v1.0, support for Combat Trainings, all features above are included.
-  * **Wiki:** Alongsides that, it also has a built-in wiki.
-  * **Combat Training:** Accurate combat training, 8 points maximum.
+  * **Wiki:** Alongsides that, it also has a built-in Wiki.
+  * **Combat Training:** Accurate Combat Training, 8 points maximum.
 
 ---
 
@@ -68,6 +69,7 @@ Actually, there are two separate keybinds for the website and .rbxl.
 | **Scroll Wheel** / **`+`** / **`-`** | Zoom in and out (centered on cursor) |
 | **`R`** | Reset canvas zoom and position |
 | **`F2` / `X`** | Toggle Cinematic Mode (hide/show HUD) |
+| **`T` (Node)** | Open Wiki Entry if accessible. |
 
 ### Website Mobile
 
