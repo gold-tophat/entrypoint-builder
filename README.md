@@ -1,4 +1,4 @@
-# EntryPoint Builder
+# <img src="./docs/assets/logo.svg" alt="EntryPoint Builder Logo" width="32" height="32" align="absmiddle" /> EntryPoint Builder
 
 A 100% client-side, interactive skill tree planner for the Roblox game **Entry Point**, usable on both PC as `.rbxl` and Mobile as [Web.](https://entrypoint-builder.pages.dev)
 
