@@ -40,7 +40,7 @@ function containsProfanity(text, blockedWords) {
 
   for (const word of blockedWords) {
     if (tokens.includes(word)) return true;
-    if (word.length >= 4 && collapsed.includes(word)) return true;
+    if (word.length >= 5 && collapsed.includes(word)) return true;
   }
   return false;
 }
