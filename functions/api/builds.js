@@ -165,10 +165,15 @@ async function cleanupExpiredBuilds(db) {
     .run();
 
   await db
+    .prepare("DELETE FROM votes WHERE build_id NOT IN (SELECT id FROM builds)")
+    .run();
+
+  await db
     .prepare("DELETE FROM ratelimits WHERE bucket < ?")
     .bind(oldBucket)
     .run();
 }
+
 
 async function checkRateLimit(db, ipHash, maxPerDay = 5) {
   const key = ipHash || "unknown";
