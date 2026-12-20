@@ -1,4 +1,26 @@
 const ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+const LDNOOBW_BASE = "https://raw.githubusercontent.com/LDNOOBWV2/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words_V2/main/data"
+const LDNOOBW_LANGS = [
+  "af", "sq", "dz", "am", "ar", "hy", "rop", "az", "eu", "be", "bg", "my",
+  "kh", "ca", "ceb", "zh", "hr", "cs", "da", "nl", "en", "eo", "et", "fil",
+  "fi", "fr", "gd", "gl", "de", "el", "yid", "hi", "hu", "is", "it", "id",
+  "ja", "kab", "tlh", "ko", "la", "lv", "lt", "mk", "ms", "ml", "mt", "mi",
+  "mr", "mn", "no", "fa", "pih", "piy", "pl", "pt", "ro", "ru", "sm", "sr",
+  "sk", "sl", "es", "sv", "ta", "te", "tet", "th", "to", "tr", "uk", "uz",
+  "vi", "cy", "zu",
+];
+
+const ENTRYPOINT_ALLOWLIST = new Set([
+  "assault", "assassin", "shotgun", "kill", "killer", "killing",
+  "die", "dead", "death", "hell", "damn", "god", "shoot", "shooter",
+  "snipe", "sniper", "bomb", "explosive", "stealth", "loud", "solo",
+  "duo", "trio", "squad", "legend", "ironman", "speedrun", "meta",
+  "unique", "hacker", "thief", "mercenary", "engineer", "infiltrator",
+  "juggernaut", "breacher", "commando", "specialist", "technician",
+  "pistol", "rifle", "smg", "heavy", "knife", "blade", "blood",
+  "con", "put", "mal", "son", "pro", "top", "bot", "bit", "cut",
+]);
+
 const ALLOWED_TAGS = new Set([
   "Stealth",
   "Loud",
@@ -15,33 +37,93 @@ const ALLOWED_TAGS = new Set([
   "Meta",
 ]);
 
-function getBlockedWords(env) {
+let cachedExternal = null;
+let cachedExternalAt = 0;
+
+async function getExternalWordList() {
+  const now = Date.now();
+  if (cachedExternal && now - cachedExternalAt < 86400000) {
+    return cachedExternal;
+  }
+
+  try {
+    const responses = await Promise.all(
+      LDNOOBW_LANGS.map((lang) =>
+        fetch(`${LDNOOBW_BASE}/${lang}.txt`, {
+          cf: { cacheTtl: 86400, cacheEverything: true },
+        })
+          .then((r) => (r.ok ? r.text() : ""))
+          .catch(() => "")
+      )
+    );
+
+    const words = new Set();
+    const phrases = [];
+
+    for (const body of responses) {
+      if (!body) continue;
+      for (const line of body.split(/\r?\n/)) {
+        const w = line.trim().toLowerCase();
+        if (!w || w.length < 3 || ENTRYPOINT_ALLOWLIST.has(w)) continue;
+        if (/\s/.test(w)) {
+          phrases.push(w);
+        } else {
+          words.add(w);
+        }
+      }
+    }
+
+    if (words.size > 0) {
+      cachedExternal = { words, phrases };
+      cachedExternalAt = now;
+      return cachedExternal;
+    }
+  } catch {}
+
+  return cachedExternal || { words: new Set(), phrases: [] };
+}
+
+function getCustomBlockedWords(env) {
   if (typeof env?.BLOCKED_WORDS === "string" && env.BLOCKED_WORDS.trim()) {
     return env.BLOCKED_WORDS.split(",")
       .map((w) => w.trim().toLowerCase())
-      .filter(Boolean);
+      .filter((w) => w && !ENTRYPOINT_ALLOWLIST.has(w));
   }
   return [];
 }
 
-function containsProfanity(text, blockedWords) {
-  if (!text || !blockedWords.length) return false;
-  const lower = String(text).toLowerCase();
-  const deLeet = lower
+function normalizeText(text) {
+  return String(text || "")
+    .toLowerCase()
     .replace(/[@4]/g, "a")
     .replace(/3/g, "e")
     .replace(/[1!|]/g, "i")
     .replace(/0/g, "o")
     .replace(/[$5]/g, "s")
     .replace(/7/g, "t");
+}
 
-  const collapsed = deLeet.replace(/[^a-z]/g, "");
-  const tokens = deLeet.split(/[^a-z]+/).filter(Boolean);
+function containsProfanity(text, customWords, external) {
+  if (!text) return false;
+  const rawLower = String(text).toLowerCase();
+  const deLeet = normalizeText(text);
+  const spaced = deLeet.replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const collapsed = deLeet.replace(/[^\p{L}]+/gu, "");
+  const tokens = spaced.split(" ").filter(Boolean);
 
-  for (const word of blockedWords) {
+  for (const tok of tokens) {
+    if (!ENTRYPOINT_ALLOWLIST.has(tok) && external.words.has(tok)) return true;
+  }
+
+  for (const phrase of external.phrases) {
+    if (spaced.includes(phrase) || rawLower.includes(phrase)) return true;
+  }
+
+  for (const word of customWords) {
     if (tokens.includes(word)) return true;
     if (word.length >= 5 && collapsed.includes(word)) return true;
   }
+
   return false;
 }
 
@@ -249,13 +331,15 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const title = (String(body.title || "").trim() || `${starter} Build`).slice(0, 48);
   const author = (String(body.author || "").trim() || "Anonymous").slice(0, 24);
   const notes = String(body.notes || "").trim().slice(0, 220);
-  const blockedWords = getBlockedWords(env);
+
+  const customWords = getCustomBlockedWords(env);
+  const external = unlisted ? { words: new Set(), phrases: [] } : await getExternalWordList();
 
   if (
     !unlisted &&
-    (containsProfanity(title, blockedWords) ||
-      containsProfanity(author, blockedWords) ||
-      containsProfanity(notes, blockedWords))
+    (containsProfanity(title, customWords, external) ||
+      containsProfanity(author, customWords, external) ||
+      containsProfanity(notes, customWords, external))
   ) {
     return Response.json(
       { error: "Keep the build title, author name, and notes clean." },
