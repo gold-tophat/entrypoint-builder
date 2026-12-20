@@ -897,6 +897,27 @@ button, input, textarea {
   pointer-events: none;
 }
 
+.admin-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.admin-row.checked {
+  border-color: #eb695f;
+  background: rgba(184, 37, 37, 0.22);
+}
+
+.admin-check {
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  accent-color: #eb695f;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
 .hud-break {
   display: none;
 }
