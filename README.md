@@ -69,7 +69,6 @@ Actually, there are two separate keybinds for the website and .rbxl.
 | **Scroll Wheel** / **`+`** / **`-`** | Zoom in and out (centered on cursor) |
 | **`R`** | Reset canvas zoom and position |
 | **`F2` / `X`** | Toggle Cinematic Mode (hide/show HUD) |
-| **`T` (Node)** | Open Wiki Entry if accessible. |
 
 ### Website Mobile
 
