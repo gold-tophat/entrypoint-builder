@@ -1283,7 +1283,7 @@ function openCommunityModal(defaultTab = "browse") {
         }
       } catch {
         clearTimeout(timer);
-        listEl.innerHTML = `<div class="studio-sub-light">Community Builds aren't available right now, this might be due to maintenance or cloudflare issues.</div>`;
+        listEl.innerHTML = `<div class="studio-sub-light">Community Builds aren't available right now, this might be due to maintenance or Cloudflare issues.</div>`;
       }
     };
 
@@ -1299,7 +1299,7 @@ function openCommunityModal(defaultTab = "browse") {
       const lockNotice = document.createElement("div");
       lockNotice.className = "studio-sub-light";
       lockNotice.textContent =
-        adminCfg.lockReason || "Community build publishing is currently locked by an admin.";
+        adminCfg.lockReason || "Community build publishing is currently disabled, this could be due to maintenance, for now, resort to alternatives such as build codes.";
       viewWrap.appendChild(lockNotice);
       return;
     }
@@ -1371,7 +1371,7 @@ function openCommunityModal(defaultTab = "browse") {
         });
         clearTimeout(timer);
         if (res.status >= 500) {
-          throw new Error("Community Builds aren't available right now, this might be due to maintenance or cloudflare issues.");
+          throw new Error("Community Builds aren't available right now, this might be due to maintenance or Cloudflare issues.");
         }
         const out = await res.json();
         if (!res.ok) throw new Error(out.error || `HTTP ${res.status}`);
@@ -1383,7 +1383,7 @@ function openCommunityModal(defaultTab = "browse") {
         clearTimeout(timer);
         const isNetErr = err.name === "AbortError" || err.name === "TypeError";
         msg.textContent = isNetErr
-          ? "Community Builds aren't available right now, this might be due to maintenance or cloudflare issues."
+          ? "Community Builds aren't available right now, this might be due to maintenance or Cloudflare issues."
           : err.message;
         submitBtn.disabled = false;
       }
