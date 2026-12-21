@@ -1826,7 +1826,7 @@ function openAdminModal() {
       form.append(lockToggle, reasonIn, bannerIn, saveBtn, actionRow, msg);
       viewWrap.appendChild(form);
     };
-    const renderModKeysTab = () => {
+const renderModKeysTab = () => {
       setActiveTab(modKeysTab);
       viewWrap.innerHTML = "";
 
@@ -1843,12 +1843,21 @@ function openAdminModal() {
       labelIn.style.flex = "1";
       labelIn.placeholder = "Moderator label (e.g. Discord Mod 1)";
 
+      const lenIn = document.createElement("input");
+      lenIn.type = "number";
+      lenIn.min = "16";
+      lenIn.max = "64";
+      lenIn.value = "32";
+      lenIn.title = "Key length (16–64 characters)";
+      lenIn.className = "comm-search";
+      lenIn.style.width = "72px";
+
       const genBtn = document.createElement("button");
       genBtn.type = "button";
       genBtn.className = "rbxl-btn";
       genBtn.textContent = "Generate Mod Key";
 
-      row.append(labelIn, genBtn);
+      row.append(labelIn, lenIn, genBtn);
 
       const newKeyBox = document.createElement("input");
       newKeyBox.type = "text";
@@ -1931,17 +1940,23 @@ function openAdminModal() {
       genBtn.addEventListener("click", async () => {
         genBtn.disabled = true;
         msg.textContent = "Generating key...";
+        const desiredLen = Math.min(64, Math.max(16, Number(lenIn.value) || 32));
+        lenIn.value = String(desiredLen);
         try {
-          const out = await postAdminAction({ action: "create_mod_key", label: labelIn.value });
+          const out = await postAdminAction({
+            action: "create_mod_key",
+            label: labelIn.value,
+            length: desiredLen,
+          });
           if (out?.rawKey) {
             newKeyBox.value = out.rawKey;
             newKeyBox.hidden = false;
             newKeyBox.select();
             try {
               await navigator.clipboard.writeText(out.rawKey);
-              msg.textContent = `Copied new key for "${out.label}" — save it now, it won't be shown again.`;
+              msg.textContent = `Copied ${out.length}-char key for "${out.label}" — save it now, it won't be shown again.`;
             } catch {
-              msg.textContent = `Generated key for "${out.label}" — copy it now, it won't be shown again.`;
+              msg.textContent = `Generated ${out.length}-char key for "${out.label}" — copy it now, it won't be shown again.`;
             }
             labelIn.value = "";
             await loadKeys();
@@ -1956,14 +1971,6 @@ function openAdminModal() {
       viewWrap.appendChild(form);
       loadKeys();
     };
-
-    buildsTab.addEventListener("click", renderBuildsTab);
-    controlsTab.addEventListener("click", renderControlsTab);
-    modKeysTab.addEventListener("click", renderModKeysTab);
-
-    modalBody.append(tabs, viewWrap);
-    renderBuildsTab();
-  };
 
   modalEl.hidden = false;
   if (savedKey) {
