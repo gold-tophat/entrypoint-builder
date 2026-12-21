@@ -31,11 +31,11 @@ async function getAuthRole(request, env) {
   if (env.MOD_DB && master) {
     const keyHash = await sha256Hex(`${master}:${key}`);
     const row = await env.MOD_DB
-      .prepare("SELECT id, label FROM mod_keys WHERE key_hash = ?")
+      .prepare("SELECT id, label, role FROM mod_keys WHERE key_hash = ?")
       .bind(keyHash)
       .first();
     if (row) {
-      return { role: "mod", id: row.id, label: row.label };
+      return { role: row.role === "publisher" ? "publisher" : "mod", id: row.id, label: row.label };
     }
   }
 
@@ -70,8 +70,8 @@ export async function onRequestPost({ request, env }) {
   if (!env.DB) return Response.json({ error: "DB binding missing" }, { status: 500 });
 
   const auth = await getAuthRole(request, env);
-  if (!auth || auth.role !== "admin") {
-    return Response.json({ error: "Owner admin key required" }, { status: 401 });
+  if (!auth || (auth.role !== "admin" && auth.role !== "mod")) {
+    return Response.json({ error: "Staff key required" }, { status: 401 });
   }
 
   let body;
@@ -82,6 +82,19 @@ export async function onRequestPost({ request, env }) {
   }
 
   const action = String(body.action || "");
+
+  if (action === "save_banner") {
+    const bannerMsg = String(body.bannerMsg || "").trim().slice(0, 180);
+    await env.DB
+      .prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('banner_msg', ?)")
+      .bind(bannerMsg)
+      .run();
+    return Response.json({ ok: true });
+  }
+
+  if (auth.role !== "admin") {
+    return Response.json({ error: "Owner admin key required" }, { status: 401 });
+  }
 
   if (action === "save_settings") {
     const locked = body.publishLocked ? "1" : "0";
@@ -114,7 +127,7 @@ export async function onRequestPost({ request, env }) {
   if (action === "list_mod_keys") {
     if (!env.MOD_DB) return Response.json({ error: "MOD_DB binding missing" }, { status: 500 });
     const { results } = await env.MOD_DB
-      .prepare("SELECT id, label, created_at FROM mod_keys ORDER BY created_at DESC")
+      .prepare("SELECT id, label, role, created_at FROM mod_keys ORDER BY created_at DESC")
       .all();
     return Response.json({ keys: results || [] });
   }
@@ -122,18 +135,20 @@ export async function onRequestPost({ request, env }) {
   if (action === "create_mod_key") {
     if (!env.MOD_DB) return Response.json({ error: "MOD_DB binding missing" }, { status: 500 });
     const master = String(env.ADMIN_KEY || "").trim();
-    const label = (String(body.label || "").trim() || "Moderator").slice(0, 32);
+    const label = (String(body.label || "").trim() || "Key").slice(0, 32);
+    const role = body.role === "publisher" ? "publisher" : "mod";
+    const prefix = role === "publisher" ? "pub_" : "mod_";
     const keyLen = Math.min(64, Math.max(16, Number(body.length) || 32));
     const id = generateSecureToken(16).slice(0, 8);
-    const rawKey = `mod_${generateSecureToken(keyLen)}`;
+    const rawKey = `${prefix}${generateSecureToken(keyLen)}`;
     const keyHash = await sha256Hex(`${master}:${rawKey}`);
 
     await env.MOD_DB
-      .prepare("INSERT INTO mod_keys (id, label, key_hash, created_at) VALUES (?, ?, ?, ?)")
-      .bind(id, label, keyHash, Date.now())
+      .prepare("INSERT INTO mod_keys (id, label, role, key_hash, created_at) VALUES (?, ?, ?, ?, ?)")
+      .bind(id, label, role, keyHash, Date.now())
       .run();
 
-    return Response.json({ ok: true, id, label, length: keyLen, rawKey });
+    return Response.json({ ok: true, id, label, role, length: keyLen, rawKey });
   }
 
   if (action === "revoke_mod_key") {
