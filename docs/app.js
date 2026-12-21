@@ -1108,7 +1108,7 @@ function openCommunityModal(defaultTab = "browse") {
 
     const listEl = document.createElement("div");
     listEl.className = "comm-list";
-        const loadBuilds = async () => {
+    const loadBuilds = async () => {
       listEl.innerHTML = `<div class="studio-sub">Loading builds...</div>`;
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 6000);
@@ -1283,29 +1283,84 @@ function openCommunityModal(defaultTab = "browse") {
         }
       } catch {
         clearTimeout(timer);
-        listEl.innerHTML = `<div class="studio-sub-light">Community Builds aren't available right now, this might be due to maintenance or Cloudflare issues.</div>`;
+        listEl.innerHTML = `<div class="studio-sub-light">Community Builds aren't available right now, this might be due to maintenance or Cloudflare issues, for now resort to alternative methods to share builds.</div>`;
       }
     };
 
     viewWrap.append(filters, listEl);
     loadBuilds();
   };
+  const getSavedBypassKey = () =>
+    (sessionStorage.getItem("ep-builder:admin-key") || localStorage.getItem("ep-builder:bypass-key") || "").trim();
+
   const renderPublish = () => {
     publishTab.classList.add("active");
     browseTab.classList.remove("active");
     viewWrap.innerHTML = "";
 
-    if (adminCfg.publishLocked) {
+    const activeBypassKey = getSavedBypassKey();
+
+    if (adminCfg.publishLocked && !activeBypassKey) {
+      const lockWrap = document.createElement("div");
+      lockWrap.className = "comm-form";
+
       const lockNotice = document.createElement("div");
       lockNotice.className = "studio-sub-light";
       lockNotice.textContent =
-        adminCfg.lockReason || "Community build publishing is currently disabled, this could be due to maintenance, for now, resort to alternatives such as build codes.";
-      viewWrap.appendChild(lockNotice);
+        adminCfg.lockReason || "Community build publishing is currently locked, this might be due to maintenance, for now resort to alternative methods to share builds.";
+
+      const keyRow = document.createElement("div");
+      keyRow.className = "comm-row";
+
+      const keyIn = document.createElement("input");
+      keyIn.type = "password";
+      keyIn.className = "comm-search";
+      keyIn.style.flex = "1";
+      keyIn.placeholder = "Bypass key";
+
+      const unlockBtn = document.createElement("button");
+      unlockBtn.type = "button";
+      unlockBtn.className = "rbxl-btn";
+      unlockBtn.textContent = "Unlock";
+
+      const keyMsg = document.createElement("div");
+      keyMsg.id = "modal-msg";
+
+      const tryUnlock = async () => {
+        const candidate = keyIn.value.trim();
+        if (!candidate) return;
+        unlockBtn.disabled = true;
+        keyMsg.textContent = "Checking key...";
+        try {
+          const r = await fetch("./api/admin?whoami=1", {
+            headers: { "x-admin-key": candidate },
+          });
+          if (!r.ok) {
+            unlockBtn.disabled = false;
+            keyMsg.textContent = "Invalid key.";
+            return;
+          }
+          localStorage.setItem("ep-builder:bypass-key", candidate);
+          renderPublish();
+        } catch {
+          unlockBtn.disabled = false;
+          keyMsg.textContent = "Unable to verify key right now.";
+        }
+      };
+
+      unlockBtn.addEventListener("click", tryUnlock);
+      keyIn.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") tryUnlock();
+      });
+
+      keyRow.append(keyIn, unlockBtn);
+      lockWrap.append(lockNotice, keyRow, keyMsg);
+      viewWrap.appendChild(lockWrap);
       return;
     }
 
     if (!state.rootId) {
-      viewWrap.innerHTML = `<div class="studio-sub-light">Pick a starting class or specialization on the tree before publishing a build.</div>`;
+      viewWrap.innerHTML = `<div class="studio-sub-light">You think you are so clever publishing a build without anything huh</div>`;
       return;
     }
 
@@ -1355,10 +1410,14 @@ function openCommunityModal(defaultTab = "browse") {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 6000);
 
+      const headers = { "content-type": "application/json" };
+      const bypass = getSavedBypassKey();
+      if (bypass) headers["x-bypass-key"] = bypass;
+
       try {
         const res = await fetch("./api/builds", {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers,
           signal: ctrl.signal,
           body: JSON.stringify({
             title: titleIn.value,
@@ -1371,10 +1430,17 @@ function openCommunityModal(defaultTab = "browse") {
         });
         clearTimeout(timer);
         if (res.status >= 500) {
-          throw new Error("Community Builds aren't available right now, this might be due to maintenance or Cloudflare issues.");
+          throw new Error("Community Builds aren't available right now, this might be due to maintenance or Cloudflare issues, for now resort to alternative methods to share builds.");
         }
         const out = await res.json();
-        if (!res.ok) throw new Error(out.error || `HTTP ${res.status}`);
+        if (!res.ok) {
+          if (res.status === 403 && bypass) {
+            localStorage.removeItem("ep-builder:bypass-key");
+            renderPublish();
+            return;
+          }
+          throw new Error(out.error || `HTTP ${res.status}`);
+        }
         try {
           await navigator.clipboard.writeText(out.url);
         } catch {}
@@ -1383,7 +1449,7 @@ function openCommunityModal(defaultTab = "browse") {
         clearTimeout(timer);
         const isNetErr = err.name === "AbortError" || err.name === "TypeError";
         msg.textContent = isNetErr
-          ? "Community Builds aren't available right now, this might be due to maintenance or Cloudflare issues."
+          ? "Community Builds aren't available right now, this might be due to maintenance or Cloudflare issues, for now resort to alternative methods to share builds."
           : err.message;
         submitBtn.disabled = false;
       }
@@ -1415,16 +1481,17 @@ function openCommunityModal(defaultTab = "browse") {
         bannerBox.textContent = adminCfg.bannerMsg;
         bannerBox.hidden = false;
       }
-      if (publishTab.classList.contains("active") && adminCfg.publishLocked) {
+      if (publishTab.classList.contains("active")) {
         renderPublish();
       }
     })
     .catch(() => {});
 }
 
+    
 function openAdminModal() {
   modalCard.classList.add("wide-card");
-  setModalHeader("Moderation");
+  setModalHeader("Admin Build Moderation");
   modalBody.innerHTML = "";
 
   const adminKeyStorage = "ep-builder:admin-key";
@@ -1434,12 +1501,12 @@ function openAdminModal() {
     modalBody.innerHTML = "";
     const sub = document.createElement("div");
     sub.className = "studio-sub";
-    sub.textContent = "Enter a valid access key to access moderation, if you accidentally got here then simply feel free to close this tab out.";
+    sub.textContent = "Enter your ADMIN_KEY or Moderator Key to access moderation.";
 
     const keyInput = document.createElement("input");
     keyInput.type = "password";
     keyInput.className = "io-input";
-    keyInput.placeholder = "Valid access key.";
+    keyInput.placeholder = "ADMIN_KEY or mod_...";
     keyInput.value = savedKey;
 
     const msg = document.createElement("div");
@@ -1449,7 +1516,7 @@ function openAdminModal() {
     const unlockBtn = document.createElement("button");
     unlockBtn.type = "button";
     unlockBtn.className = "rbxl-btn rbxl-btn-wide";
-    unlockBtn.textContent = "Access";
+    unlockBtn.textContent = "Unlock Moderation";
 
     const submitKey = async () => {
       const candidate = keyInput.value.trim();
@@ -1468,6 +1535,11 @@ function openAdminModal() {
           return;
         }
         const info = await res.json();
+        if (info.role === "publisher") {
+          unlockBtn.disabled = false;
+          msg.textContent = "Inaccessible";
+          return;
+        }
         savedKey = candidate;
         sessionStorage.setItem(adminKeyStorage, savedKey);
         renderShell(info.role || "mod", info.label || "Moderator");
@@ -1485,7 +1557,6 @@ function openAdminModal() {
     modalBody.append(sub, keyInput, msg, unlockBtn);
     keyInput.focus();
   };
-
   const renderShell = (role, label) => {
     modalBody.innerHTML = "";
     const isOwner = role === "admin";
@@ -1502,15 +1573,15 @@ function openAdminModal() {
     const controlsTab = document.createElement("button");
     controlsTab.type = "button";
     controlsTab.className = "rbxl-btn";
-    controlsTab.textContent = "Controls";
+    controlsTab.textContent = isOwner ? "Controls" : "Banner";
 
     const modKeysTab = document.createElement("button");
     modKeysTab.type = "button";
     modKeysTab.className = "rbxl-btn";
-    modKeysTab.textContent = "Mod Keys";
+    modKeysTab.textContent = "Staff Keys";
 
     if (isOwner) tabs.append(buildsTab, controlsTab, modKeysTab);
-    else tabs.append(buildsTab);
+    else tabs.append(buildsTab, controlsTab);
 
     const viewWrap = document.createElement("div");
     viewWrap.style.width = "100%";
@@ -1743,6 +1814,37 @@ function openAdminModal() {
       const form = document.createElement("div");
       form.className = "comm-form";
 
+      const bannerIn = document.createElement("input");
+      bannerIn.type = "text";
+      bannerIn.maxLength = 180;
+      bannerIn.placeholder = "Community banner message (leave empty to hide)";
+      bannerIn.value = bannerMsg;
+
+      const msg = document.createElement("div");
+      msg.id = "modal-msg";
+
+      if (!isOwner) {
+        const saveBannerBtn = document.createElement("button");
+        saveBannerBtn.type = "button";
+        saveBannerBtn.className = "rbxl-btn rbxl-btn-wide";
+        saveBannerBtn.textContent = "Save Community Banner";
+        saveBannerBtn.addEventListener("click", async () => {
+          msg.textContent = "Saving banner...";
+          try {
+            const out = await postAdminAction({
+              action: "save_banner",
+              bannerMsg: bannerIn.value,
+            });
+            if (out) msg.textContent = "Community banner updated.";
+          } catch (err) {
+            msg.textContent = err.message;
+          }
+        });
+        form.append(bannerIn, saveBannerBtn, msg);
+        viewWrap.appendChild(form);
+        return;
+      }
+
       const lockToggle = document.createElement("button");
       lockToggle.type = "button";
       lockToggle.className = "rbxl-btn rbxl-btn-wide";
@@ -1761,15 +1863,6 @@ function openAdminModal() {
       reasonIn.maxLength = 180;
       reasonIn.placeholder = "Lockdown reason (shown when publishing is locked)";
       reasonIn.value = lockReason;
-
-      const bannerIn = document.createElement("input");
-      bannerIn.type = "text";
-      bannerIn.maxLength = 180;
-      bannerIn.placeholder = "Community banner message (leave empty to hide)";
-      bannerIn.value = bannerMsg;
-
-      const msg = document.createElement("div");
-      msg.id = "modal-msg";
 
       const saveBtn = document.createElement("button");
       saveBtn.type = "button";
@@ -1829,6 +1922,7 @@ function openAdminModal() {
       setActiveTab(modKeysTab);
       viewWrap.innerHTML = "";
 
+      let selectedRole = "mod";
       const form = document.createElement("div");
       form.className = "comm-form";
 
@@ -1840,7 +1934,16 @@ function openAdminModal() {
       labelIn.maxLength = 32;
       labelIn.className = "comm-search";
       labelIn.style.flex = "1";
-      labelIn.placeholder = "Moderator Name";
+      labelIn.placeholder = "Label";
+
+      const roleBtn = document.createElement("button");
+      roleBtn.type = "button";
+      roleBtn.className = "comm-pill active";
+      roleBtn.textContent = "Role: Mod";
+      roleBtn.addEventListener("click", () => {
+        selectedRole = selectedRole === "mod" ? "publisher" : "mod";
+        roleBtn.textContent = selectedRole === "mod" ? "Role: Mod" : "Role: Publisher";
+      });
 
       const lenIn = document.createElement("input");
       lenIn.type = "number";
@@ -1849,14 +1952,14 @@ function openAdminModal() {
       lenIn.value = "32";
       lenIn.title = "Key length (16–64 characters)";
       lenIn.className = "comm-search";
-      lenIn.style.width = "72px";
+      lenIn.style.width = "64px";
 
       const genBtn = document.createElement("button");
       genBtn.type = "button";
       genBtn.className = "rbxl-btn";
-      genBtn.textContent = "Generate Mod Key";
+      genBtn.textContent = "Generate";
 
-      row.append(labelIn, lenIn, genBtn);
+      row.append(labelIn, roleBtn, lenIn, genBtn);
 
       const newKeyBox = document.createElement("input");
       newKeyBox.type = "text";
@@ -1871,14 +1974,14 @@ function openAdminModal() {
       listEl.className = "comm-list";
 
       const loadKeys = async () => {
-        listEl.innerHTML = `<div class="studio-sub">Loading moderator keys...</div>`;
+        listEl.innerHTML = `<div class="studio-sub">Loading staff keys...</div>`;
         try {
           const out = await postAdminAction({ action: "list_mod_keys" });
           if (!out) return;
           listEl.innerHTML = "";
           const keys = out.keys || [];
           if (!keys.length) {
-            listEl.innerHTML = `<div class="studio-sub">No active moderator keys.</div>`;
+            listEl.innerHTML = `<div class="studio-sub">No active staff keys.</div>`;
             return;
           }
 
@@ -1892,7 +1995,8 @@ function openAdminModal() {
             const info = document.createElement("div");
             const titleEl = document.createElement("div");
             titleEl.className = "comm-card-title";
-            titleEl.textContent = `${k.label} [${k.id}]`;
+            const badge = k.role === "publisher" ? "Publisher" : "Moderator";
+            titleEl.textContent = `${k.label} [${k.id}] • ${badge}`;
 
             const metaEl = document.createElement("div");
             metaEl.className = "comm-card-meta";
@@ -1945,6 +2049,7 @@ function openAdminModal() {
           const out = await postAdminAction({
             action: "create_mod_key",
             label: labelIn.value,
+            role: selectedRole,
             length: desiredLen,
           });
           if (out?.rawKey) {
@@ -1953,9 +2058,9 @@ function openAdminModal() {
             newKeyBox.select();
             try {
               await navigator.clipboard.writeText(out.rawKey);
-              msg.textContent = `Copied ${out.length}-char key for "${out.label}" — save it now, it won't be shown again.`;
+              msg.textContent = `Copied ${out.role} key for "${out.label}" — save it now, it won't be shown again.`;
             } catch {
-              msg.textContent = `Generated ${out.length}-char key for "${out.label}" — copy it now, it won't be shown again.`;
+              msg.textContent = `Generated ${out.role} key for "${out.label}" — copy it now, it won't be shown again.`;
             }
             labelIn.value = "";
             await loadKeys();
@@ -1984,8 +2089,9 @@ function openAdminModal() {
     fetch("./api/admin?whoami=1", { headers: { "x-admin-key": savedKey } })
       .then((r) => (r.ok ? r.json() : null))
       .then((info) => {
-        if (info) renderShell(info.role || "mod", info.label || "Moderator");
-        else {
+        if (info && info.role !== "publisher") {
+          renderShell(info.role || "mod", info.label || "Moderator");
+        } else {
           sessionStorage.removeItem(adminKeyStorage);
           savedKey = "";
           renderLogin("Session expired.");
@@ -1995,60 +2101,6 @@ function openAdminModal() {
   } else {
     renderLogin();
   }
-}
-
-function renderWikiRichText(raw) {
-  let html = String(raw || "").replace(/<br\s*\/?>/gi, "\n");
-
-  html = html.replace(/<size=["']?(\d+)["']?>(.*?)<\/size>/gis, (_, px, inner) => {
-    return `<span style="font-size:${px}px">${inner}</span>`;
-  });
-
-  html = html.replace(/<font([^>]*)>/gi, (match, attrs) => {
-    const styles = [];
-    let nextAttrs = attrs;
-
-    const sizeMatch = /\bsize\s*=\s*["']?(\d+)["']?/i.exec(nextAttrs);
-    if (sizeMatch) {
-      nextAttrs = nextAttrs.replace(/\bsize\s*=\s*["']?\d+["']?/i, "");
-      styles.push(`font-size:${sizeMatch[1]}px`);
-    }
-
-    const faceMatch = /\bface\s*=\s*["']?([^"'\s>]+)["']?/i.exec(nextAttrs);
-    if (faceMatch) {
-      const face = faceMatch[1];
-      let cssFamily = null;
-
-      if (/^sourcesans/i.test(face)) cssFamily = "'Source Sans 3', sans-serif";
-      else if (/^(montserrat|buildersans)/i.test(face)) cssFamily = "'Montserrat', sans-serif";
-      else if (/^roboto/i.test(face)) cssFamily = "'Roboto', sans-serif";
-
-      if (cssFamily) {
-        nextAttrs = nextAttrs.replace(/\bface\s*=\s*["']?[^"'\s>]+["']?/i, "");
-        styles.push(`font-family:${cssFamily}`);
-
-        if (/black|heavy/i.test(face)) styles.push("font-weight:900");
-        else if (/extrabold/i.test(face)) styles.push("font-weight:800");
-        else if (/bold/i.test(face)) styles.push("font-weight:700");
-        else if (/semibold/i.test(face)) styles.push("font-weight:600");
-        else if (/medium/i.test(face)) styles.push("font-weight:500");
-        else if (/light/i.test(face)) styles.push("font-weight:300");
-        else if (/thin/i.test(face)) styles.push("font-weight:100");
-
-        if (/italic/i.test(face)) styles.push("font-style:italic");
-      }
-    }
-
-    if (!styles.length) return match;
-    return `<font${nextAttrs} style="${styles.join(";")}">`;
-  });
-
-  html = html.replace(/\^img="([^"]+)"\^/g, (_, token) => {
-    const src = iconUrl(token, state.mode);
-    return `<span class="wiki-inline-badge"><img src="${src}" alt="${token}" /></span>`;
-  });
-
-  return html;
 }
 
 function openWikiDrawer(targetId) {
