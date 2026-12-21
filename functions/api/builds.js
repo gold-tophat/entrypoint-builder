@@ -40,20 +40,24 @@ const ALLOWED_TAGS = new Set([
 let cachedExternal = null;
 let cachedExternalAt = 0;
 
-async function isStaffRequest(request, env) {
-  const key = (request.headers.get("x-admin-key") || "").trim();
+async function getKeyRole(request, env) {
+  const key = (
+    request.headers.get("x-admin-key") ||
+    request.headers.get("x-bypass-key") ||
+    ""
+  ).trim();
   const master = String(env.ADMIN_KEY || "").trim();
-  if (!key) return false;
-  if (master && key === master) return true;
+  if (!key) return null;
+  if (master && key === master) return "admin";
   if (env.MOD_DB && master) {
     const keyHash = await sha256Hex(`${master}:${key}`);
     const row = await env.MOD_DB
-      .prepare("SELECT id FROM mod_keys WHERE key_hash = ?")
+      .prepare("SELECT role FROM mod_keys WHERE key_hash = ?")
       .bind(keyHash)
       .first();
-    if (row) return true;
+    if (row) return row.role === "publisher" ? "publisher" : "mod";
   }
-  return false;
+  return null;
 }
 
 async function getExternalWordList() {
@@ -223,7 +227,8 @@ export async function onRequestGet({ request, env, waitUntil }) {
 
   const url = new URL(request.url);
   const adminKey = request.headers.get("x-admin-key") || "";
-  const isAdmin = await isStaffRequest(request, env);
+  const role = await getKeyRole(request, env);
+  const isAdmin = role === "admin" || role === "mod";
 
   if (url.searchParams.get("admin") === "1") {
     if (!isAdmin) {
@@ -360,10 +365,13 @@ export async function onRequestPost({ request, env, waitUntil }) {
       .all();
     const cfg = Object.fromEntries((cfgRows || []).map((r) => [r.key, r.value]));
     if (cfg.publish_locked === "1") {
-      return Response.json(
-        { error: cfg.lock_reason || "Community build publishing is currently locked by an admin." },
-        { status: 403 }
-      );
+      const role = await getKeyRole(request, env);
+      if (!role) {
+        return Response.json(
+          { error: cfg.lock_reason || "Community build publishing is currently locked." },
+          { status: 403 }
+        );
+      }
     }
   }
 
@@ -468,7 +476,8 @@ export async function onRequestDelete({ request, env }) {
   if (!env.DB) return Response.json({ error: "DB binding missing" }, { status: 500 });
 
   const adminKey = request.headers.get("x-admin-key") || "";
-  const isAdmin = await isStaffRequest(request, env);
+  const role = await getKeyRole(request, env);
+  const isAdmin = role === "admin" || role === "mod";
 
   const url = new URL(request.url);
   let ids = [];
