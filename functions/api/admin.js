@@ -1,5 +1,3 @@
-import { getAuthRole } from "../_auth.js";
-
 const DAY_MS = 86400000;
 const IDLE_TTL_MS = 90 * DAY_MS;
 const HARD_TTL_MS = 180 * DAY_MS;
@@ -11,13 +9,37 @@ async function sha256Hex(str) {
 }
 
 function generateSecureToken(len = 32) {
-  const bytes = new Uint8Array(len);
+  const safeLen = Math.min(64, Math.max(16, Number(len) || 32));
+  const bytes = new Uint8Array(safeLen);
   crypto.getRandomValues(bytes);
   let out = "";
-  for (let i = 0; i < len; i++) {
+  for (let i = 0; i < safeLen; i++) {
     out += KEY_ALPHABET[bytes[i] % KEY_ALPHABET.length];
   }
   return out;
+}
+
+async function getAuthRole(request, env) {
+  const key = (request.headers.get("x-admin-key") || "").trim();
+  const master = String(env.ADMIN_KEY || "").trim();
+  if (!key) return null;
+
+  if (master && key === master) {
+    return { role: "admin", label: "Owner" };
+  }
+
+  if (env.MOD_DB && master) {
+    const keyHash = await sha256Hex(`${master}:${key}`);
+    const row = await env.MOD_DB
+      .prepare("SELECT id, label FROM mod_keys WHERE key_hash = ?")
+      .bind(keyHash)
+      .first();
+    if (row) {
+      return { role: "mod", id: row.id, label: row.label };
+    }
+  }
+
+  return null;
 }
 
 export async function onRequestGet({ request, env }) {
@@ -99,17 +121,19 @@ export async function onRequestPost({ request, env }) {
 
   if (action === "create_mod_key") {
     if (!env.MOD_DB) return Response.json({ error: "MOD_DB binding missing" }, { status: 500 });
+    const master = String(env.ADMIN_KEY || "").trim();
     const label = (String(body.label || "").trim() || "Moderator").slice(0, 32);
-    const id = generateSecureToken(8);
-    const rawKey = `mod_${generateSecureToken(32)}`;
-    const keyHash = await sha256Hex(`${env.ADMIN_KEY}:${rawKey}`);
+    const keyLen = Math.min(64, Math.max(16, Number(body.length) || 32));
+    const id = generateSecureToken(16).slice(0, 8);
+    const rawKey = `mod_${generateSecureToken(keyLen)}`;
+    const keyHash = await sha256Hex(`${master}:${rawKey}`);
 
     await env.MOD_DB
       .prepare("INSERT INTO mod_keys (id, label, key_hash, created_at) VALUES (?, ?, ?, ?)")
       .bind(id, label, keyHash, Date.now())
       .run();
 
-    return Response.json({ ok: true, id, label, rawKey });
+    return Response.json({ ok: true, id, label, length: keyLen, rawKey });
   }
 
   if (action === "revoke_mod_key") {
