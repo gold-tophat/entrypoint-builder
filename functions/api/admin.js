@@ -1,14 +1,34 @@
+import { getAuthRole } from "../_auth.js";
+
 const DAY_MS = 86400000;
 const IDLE_TTL_MS = 90 * DAY_MS;
 const HARD_TTL_MS = 180 * DAY_MS;
+const KEY_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 
-function isAuthorized(request, env) {
-  const key = request.headers.get("x-admin-key") || "";
-  return Boolean(env.ADMIN_KEY && key && key === env.ADMIN_KEY);
+async function sha256Hex(str) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export async function onRequestGet({ env }) {
+function generateSecureToken(len = 32) {
+  const bytes = new Uint8Array(len);
+  crypto.getRandomValues(bytes);
+  let out = "";
+  for (let i = 0; i < len; i++) {
+    out += KEY_ALPHABET[bytes[i] % KEY_ALPHABET.length];
+  }
+  return out;
+}
+
+export async function onRequestGet({ request, env }) {
   if (!env.DB) return Response.json({ error: "DB binding missing" }, { status: 500 });
+
+  const url = new URL(request.url);
+  if (url.searchParams.get("whoami") === "1") {
+    const auth = await getAuthRole(request, env);
+    if (!auth) return Response.json({ error: "Invalid key" }, { status: 401 });
+    return Response.json({ role: auth.role, label: auth.label });
+  }
 
   const { results } = await env.DB
     .prepare("SELECT key, value FROM settings WHERE key IN ('publish_locked', 'lock_reason', 'banner_msg')")
@@ -26,8 +46,10 @@ export async function onRequestGet({ env }) {
 
 export async function onRequestPost({ request, env }) {
   if (!env.DB) return Response.json({ error: "DB binding missing" }, { status: 500 });
-  if (!isAuthorized(request, env)) {
-    return Response.json({ error: "Invalid admin key" }, { status: 401 });
+
+  const auth = await getAuthRole(request, env);
+  if (!auth || auth.role !== "admin") {
+    return Response.json({ error: "Owner admin key required" }, { status: 401 });
   }
 
   let body;
@@ -65,6 +87,39 @@ export async function onRequestPost({ request, env }) {
       .bind(now - HARD_TTL_MS, now - IDLE_TTL_MS)
       .run();
     return Response.json({ ok: true, deleted: res?.meta?.changes || 0 });
+  }
+
+  if (action === "list_mod_keys") {
+    if (!env.MOD_DB) return Response.json({ error: "MOD_DB binding missing" }, { status: 500 });
+    const { results } = await env.MOD_DB
+      .prepare("SELECT id, label, created_at FROM mod_keys ORDER BY created_at DESC")
+      .all();
+    return Response.json({ keys: results || [] });
+  }
+
+  if (action === "create_mod_key") {
+    if (!env.MOD_DB) return Response.json({ error: "MOD_DB binding missing" }, { status: 500 });
+    const label = (String(body.label || "").trim() || "Moderator").slice(0, 32);
+    const id = generateSecureToken(8);
+    const rawKey = `mod_${generateSecureToken(32)}`;
+    const keyHash = await sha256Hex(`${env.ADMIN_KEY}:${rawKey}`);
+
+    await env.MOD_DB
+      .prepare("INSERT INTO mod_keys (id, label, key_hash, created_at) VALUES (?, ?, ?, ?)")
+      .bind(id, label, keyHash, Date.now())
+      .run();
+
+    return Response.json({ ok: true, id, label, rawKey });
+  }
+
+  if (action === "revoke_mod_key") {
+    if (!env.MOD_DB) return Response.json({ error: "MOD_DB binding missing" }, { status: 500 });
+    const id = String(body.id || "").trim();
+    if (!/^[A-Za-z0-9]{8}$/.test(id)) {
+      return Response.json({ error: "Invalid key ID" }, { status: 400 });
+    }
+    await env.MOD_DB.prepare("DELETE FROM mod_keys WHERE id = ?").bind(id).run();
+    return Response.json({ ok: true, id });
   }
 
   return Response.json({ error: "Unknown action" }, { status: 400 });
