@@ -40,6 +40,22 @@ const ALLOWED_TAGS = new Set([
 let cachedExternal = null;
 let cachedExternalAt = 0;
 
+async function isStaffRequest(request, env) {
+  const key = (request.headers.get("x-admin-key") || "").trim();
+  const master = String(env.ADMIN_KEY || "").trim();
+  if (!key) return false;
+  if (master && key === master) return true;
+  if (env.MOD_DB && master) {
+    const keyHash = await sha256Hex(`${master}:${key}`);
+    const row = await env.MOD_DB
+      .prepare("SELECT id FROM mod_keys WHERE key_hash = ?")
+      .bind(keyHash)
+      .first();
+    if (row) return true;
+  }
+  return false;
+}
+
 async function getExternalWordList() {
   const now = Date.now();
   if (cachedExternal && now - cachedExternalAt < 86400000) {
@@ -207,7 +223,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
 
   const url = new URL(request.url);
   const adminKey = request.headers.get("x-admin-key") || "";
-  const isAdmin = Boolean(env.ADMIN_KEY && adminKey && adminKey === env.ADMIN_KEY);
+  const isAdmin = await isStaffRequest(request, env);
 
   if (url.searchParams.get("admin") === "1") {
     if (!isAdmin) {
@@ -452,7 +468,7 @@ export async function onRequestDelete({ request, env }) {
   if (!env.DB) return Response.json({ error: "DB binding missing" }, { status: 500 });
 
   const adminKey = request.headers.get("x-admin-key") || "";
-  const isAdmin = Boolean(env.ADMIN_KEY && adminKey && adminKey === env.ADMIN_KEY);
+  const isAdmin = await isStaffRequest(request, env);
 
   const url = new URL(request.url);
   let ids = [];
