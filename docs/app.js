@@ -1435,12 +1435,12 @@ function openAdminModal() {
     modalBody.innerHTML = "";
     const sub = document.createElement("div");
     sub.className = "studio-sub";
-    sub.textContent = "Enter your Cloudflare ADMIN_KEY to manage builds and controls.";
+    sub.textContent = "Enter your ADMIN_KEY or Moderator Key to access moderation.";
 
     const keyInput = document.createElement("input");
     keyInput.type = "password";
     keyInput.className = "io-input";
-    keyInput.placeholder = "ADMIN_KEY";
+    keyInput.placeholder = "ADMIN_KEY or mod_...";
     keyInput.value = savedKey;
 
     const msg = document.createElement("div");
@@ -1452,11 +1452,30 @@ function openAdminModal() {
     unlockBtn.className = "rbxl-btn rbxl-btn-wide";
     unlockBtn.textContent = "Unlock Moderation";
 
-    const submitKey = () => {
-      savedKey = keyInput.value.trim();
-      if (!savedKey) return;
-      sessionStorage.setItem(adminKeyStorage, savedKey);
-      renderShell();
+    const submitKey = async () => {
+      const candidate = keyInput.value.trim();
+      if (!candidate) return;
+      unlockBtn.disabled = true;
+      msg.textContent = "Verifying key...";
+
+      try {
+        const res = await fetch("./api/admin?whoami=1", {
+          headers: { "x-admin-key": candidate },
+        });
+        if (!res.ok) {
+          sessionStorage.removeItem(adminKeyStorage);
+          unlockBtn.disabled = false;
+          msg.textContent = "Invalid key.";
+          return;
+        }
+        const info = await res.json();
+        savedKey = candidate;
+        sessionStorage.setItem(adminKeyStorage, savedKey);
+        renderShell(info.role || "mod", info.label || "Moderator");
+      } catch (err) {
+        unlockBtn.disabled = false;
+        msg.textContent = `Error: ${err.message}`;
+      }
     };
 
     unlockBtn.addEventListener("click", submitKey);
@@ -1468,8 +1487,10 @@ function openAdminModal() {
     keyInput.focus();
   };
 
-  const renderShell = () => {
+  const renderShell = (role, label) => {
     modalBody.innerHTML = "";
+    const isOwner = role === "admin";
+    setModalHeader(isOwner ? "Admin Moderation (Owner)" : `Moderation (${label})`);
 
     const tabs = document.createElement("div");
     tabs.className = "comm-tabs";
@@ -1484,7 +1505,13 @@ function openAdminModal() {
     controlsTab.className = "rbxl-btn";
     controlsTab.textContent = "Controls";
 
-    tabs.append(buildsTab, controlsTab);
+    const modKeysTab = document.createElement("button");
+    modKeysTab.type = "button";
+    modKeysTab.className = "rbxl-btn";
+    modKeysTab.textContent = "Mod Keys";
+
+    if (isOwner) tabs.append(buildsTab, controlsTab, modKeysTab);
+    else tabs.append(buildsTab);
 
     const viewWrap = document.createElement("div");
     viewWrap.style.width = "100%";
@@ -1493,9 +1520,14 @@ function openAdminModal() {
     viewWrap.style.flexDirection = "column";
     viewWrap.style.gap = "8px";
 
+    const setActiveTab = (activeBtn) => {
+      for (const b of [buildsTab, controlsTab, modKeysTab]) {
+        b.classList.toggle("active", b === activeBtn);
+      }
+    };
+
     const renderBuildsTab = () => {
-      buildsTab.classList.add("active");
-      controlsTab.classList.remove("active");
+      setActiveTab(buildsTab);
       viewWrap.innerHTML = "";
 
       let includeUnlisted = false;
@@ -1550,7 +1582,7 @@ function openAdminModal() {
           });
           if (res.status === 401) {
             sessionStorage.removeItem(adminKeyStorage);
-            renderLogin("Invalid ADMIN_KEY.");
+            renderLogin("Session expired or key revoked.");
             return;
           }
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -1671,9 +1703,27 @@ function openAdminModal() {
       syncDelBtn();
       loadAdminBuilds();
     };
+    const postAdminAction = async (payload) => {
+      const res = await fetch("./api/admin", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-admin-key": savedKey,
+        },
+        body: JSON.stringify(payload),
+      });
+      if (res.status === 401) {
+        sessionStorage.removeItem(adminKeyStorage);
+        renderLogin("Session expired or unauthorized.");
+        return null;
+      }
+      const out = await res.json();
+      if (!res.ok) throw new Error(out.error || `HTTP ${res.status}`);
+      return out;
+    };
+
     const renderControlsTab = async () => {
-      controlsTab.classList.add("active");
-      buildsTab.classList.remove("active");
+      setActiveTab(controlsTab);
       viewWrap.innerHTML = `<div class="studio-sub">Loading controls...</div>`;
 
       let publishLocked = false;
@@ -1722,46 +1772,23 @@ function openAdminModal() {
       const msg = document.createElement("div");
       msg.id = "modal-msg";
 
-      const postAdminAction = async (payload, onSuccess) => {
-        msg.textContent = "Working...";
-        try {
-          const res = await fetch("./api/admin", {
-            method: "POST",
-            headers: {
-              "content-type": "application/json",
-              "x-admin-key": savedKey,
-            },
-            body: JSON.stringify(payload),
-          });
-          if (res.status === 401) {
-            sessionStorage.removeItem(adminKeyStorage);
-            renderLogin("Invalid ADMIN_KEY.");
-            return;
-          }
-          const out = await res.json();
-          if (!res.ok) throw new Error(out.error || `HTTP ${res.status}`);
-          onSuccess(out);
-        } catch (err) {
-          msg.textContent = err.message;
-        }
-      };
-
       const saveBtn = document.createElement("button");
       saveBtn.type = "button";
       saveBtn.className = "rbxl-btn rbxl-btn-wide";
       saveBtn.textContent = "Save Controls";
-      saveBtn.addEventListener("click", () => {
-        postAdminAction(
-          {
+      saveBtn.addEventListener("click", async () => {
+        msg.textContent = "Saving...";
+        try {
+          const out = await postAdminAction({
             action: "save_settings",
             publishLocked,
             lockReason: reasonIn.value,
             bannerMsg: bannerIn.value,
-          },
-          () => {
-            msg.textContent = "Controls saved.";
-          }
-        );
+          });
+          if (out) msg.textContent = "Controls saved.";
+        } catch (err) {
+          msg.textContent = err.message;
+        }
       });
 
       const actionRow = document.createElement("div");
@@ -1771,38 +1798,191 @@ function openAdminModal() {
       clearLimitsBtn.type = "button";
       clearLimitsBtn.className = "comm-pill";
       clearLimitsBtn.textContent = "Clear Rate Limits";
-      clearLimitsBtn.addEventListener("click", () => {
-        postAdminAction({ action: "clear_ratelimits" }, (out) => {
-          msg.textContent = out.message || "Rate limits cleared.";
-        });
+      clearLimitsBtn.addEventListener("click", async () => {
+        msg.textContent = "Clearing...";
+        try {
+          const out = await postAdminAction({ action: "clear_ratelimits" });
+          if (out) msg.textContent = out.message || "Rate limits cleared.";
+        } catch (err) {
+          msg.textContent = err.message;
+        }
       });
 
       const purgeBtn = document.createElement("button");
       purgeBtn.type = "button";
       purgeBtn.className = "comm-pill";
       purgeBtn.textContent = "Purge Expired Builds";
-      purgeBtn.addEventListener("click", () => {
-        postAdminAction({ action: "purge_expired" }, (out) => {
-          msg.textContent = `Purged ${out.deleted || 0} expired build(s).`;
-        });
+      purgeBtn.addEventListener("click", async () => {
+        msg.textContent = "Purging...";
+        try {
+          const out = await postAdminAction({ action: "purge_expired" });
+          if (out) msg.textContent = `Purged ${out.deleted || 0} expired build(s).`;
+        } catch (err) {
+          msg.textContent = err.message;
+        }
       });
 
       actionRow.append(clearLimitsBtn, purgeBtn);
       form.append(lockToggle, reasonIn, bannerIn, saveBtn, actionRow, msg);
       viewWrap.appendChild(form);
     };
+    const renderModKeysTab = () => {
+      setActiveTab(modKeysTab);
+      viewWrap.innerHTML = "";
+
+      const form = document.createElement("div");
+      form.className = "comm-form";
+
+      const row = document.createElement("div");
+      row.className = "comm-row";
+
+      const labelIn = document.createElement("input");
+      labelIn.type = "text";
+      labelIn.maxLength = 32;
+      labelIn.className = "comm-search";
+      labelIn.style.flex = "1";
+      labelIn.placeholder = "Moderator label (e.g. Discord Mod 1)";
+
+      const genBtn = document.createElement("button");
+      genBtn.type = "button";
+      genBtn.className = "rbxl-btn";
+      genBtn.textContent = "Generate Mod Key";
+
+      row.append(labelIn, genBtn);
+
+      const newKeyBox = document.createElement("input");
+      newKeyBox.type = "text";
+      newKeyBox.readOnly = true;
+      newKeyBox.className = "io-input";
+      newKeyBox.hidden = true;
+
+      const msg = document.createElement("div");
+      msg.id = "modal-msg";
+
+      const listEl = document.createElement("div");
+      listEl.className = "comm-list";
+
+      const loadKeys = async () => {
+        listEl.innerHTML = `<div class="studio-sub">Loading moderator keys...</div>`;
+        try {
+          const out = await postAdminAction({ action: "list_mod_keys" });
+          if (!out) return;
+          listEl.innerHTML = "";
+          const keys = out.keys || [];
+          if (!keys.length) {
+            listEl.innerHTML = `<div class="studio-sub">No active moderator keys.</div>`;
+            return;
+          }
+
+          for (const k of keys) {
+            const card = document.createElement("div");
+            card.className = "comm-card";
+
+            const top = document.createElement("div");
+            top.className = "comm-card-top";
+
+            const info = document.createElement("div");
+            const titleEl = document.createElement("div");
+            titleEl.className = "comm-card-title";
+            titleEl.textContent = `${k.label} [${k.id}]`;
+
+            const metaEl = document.createElement("div");
+            metaEl.className = "comm-card-meta";
+            metaEl.textContent = `Created ${new Date(k.created_at).toLocaleDateString()}`;
+            info.append(titleEl, metaEl);
+
+            const revokeBtn = document.createElement("button");
+            revokeBtn.type = "button";
+            revokeBtn.className = "rbxl-btn rbxl-btn-danger";
+            revokeBtn.textContent = "Revoke";
+            let armed = false;
+
+            revokeBtn.addEventListener("click", async () => {
+              if (!armed) {
+                armed = true;
+                revokeBtn.textContent = "Confirm?";
+                setTimeout(() => {
+                  if (armed) {
+                    armed = false;
+                    revokeBtn.textContent = "Revoke";
+                  }
+                }, 2500);
+                return;
+              }
+              revokeBtn.disabled = true;
+              try {
+                const res = await postAdminAction({ action: "revoke_mod_key", id: k.id });
+                if (res) card.remove();
+              } catch (err) {
+                msg.textContent = err.message;
+                revokeBtn.disabled = false;
+              }
+            });
+
+            top.append(info, revokeBtn);
+            card.appendChild(top);
+            listEl.appendChild(card);
+          }
+        } catch (err) {
+          listEl.innerHTML = `<div class="studio-sub">Error: ${err.message}</div>`;
+        }
+      };
+
+      genBtn.addEventListener("click", async () => {
+        genBtn.disabled = true;
+        msg.textContent = "Generating key...";
+        try {
+          const out = await postAdminAction({ action: "create_mod_key", label: labelIn.value });
+          if (out?.rawKey) {
+            newKeyBox.value = out.rawKey;
+            newKeyBox.hidden = false;
+            newKeyBox.select();
+            try {
+              await navigator.clipboard.writeText(out.rawKey);
+              msg.textContent = `Copied new key for "${out.label}" — save it now, it won't be shown again.`;
+            } catch {
+              msg.textContent = `Generated key for "${out.label}" — copy it now, it won't be shown again.`;
+            }
+            labelIn.value = "";
+            await loadKeys();
+          }
+        } catch (err) {
+          msg.textContent = err.message;
+        }
+        genBtn.disabled = false;
+      });
+
+      form.append(row, newKeyBox, msg, listEl);
+      viewWrap.appendChild(form);
+      loadKeys();
+    };
 
     buildsTab.addEventListener("click", renderBuildsTab);
     controlsTab.addEventListener("click", renderControlsTab);
+    modKeysTab.addEventListener("click", renderModKeysTab);
 
     modalBody.append(tabs, viewWrap);
     renderBuildsTab();
   };
 
   modalEl.hidden = false;
-  if (savedKey) renderShell();
-  else renderLogin();
+  if (savedKey) {
+    fetch("./api/admin?whoami=1", { headers: { "x-admin-key": savedKey } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((info) => {
+        if (info) renderShell(info.role || "mod", info.label || "Moderator");
+        else {
+          sessionStorage.removeItem(adminKeyStorage);
+          savedKey = "";
+          renderLogin("Session expired.");
+        }
+      })
+      .catch(() => renderLogin());
+  } else {
+    renderLogin();
+  }
 }
+
 
 function renderWikiRichText(raw) {
   let html = String(raw || "").replace(/<br\s*\/?>/gi, "\n");
