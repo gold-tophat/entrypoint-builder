@@ -1422,10 +1422,9 @@ function openCommunityModal(defaultTab = "browse") {
     .catch(() => {});
 }
 
-
 function openAdminModal() {
   modalCard.classList.add("wide-card");
-  setModalHeader("Admin Build Moderation");
+  setModalHeader("Moderation");
   modalBody.innerHTML = "";
 
   const adminKeyStorage = "ep-builder:admin-key";
@@ -1435,12 +1434,12 @@ function openAdminModal() {
     modalBody.innerHTML = "";
     const sub = document.createElement("div");
     sub.className = "studio-sub";
-    sub.textContent = "Enter your ADMIN_KEY or Moderator Key to access moderation.";
+    sub.textContent = "Enter a valid access key to access moderation, if you accidentally got here then simply feel free to close this tab out.";
 
     const keyInput = document.createElement("input");
     keyInput.type = "password";
     keyInput.className = "io-input";
-    keyInput.placeholder = "ADMIN_KEY or mod_...";
+    keyInput.placeholder = "Valid access key.";
     keyInput.value = savedKey;
 
     const msg = document.createElement("div");
@@ -1450,7 +1449,7 @@ function openAdminModal() {
     const unlockBtn = document.createElement("button");
     unlockBtn.type = "button";
     unlockBtn.className = "rbxl-btn rbxl-btn-wide";
-    unlockBtn.textContent = "Unlock Moderation";
+    unlockBtn.textContent = "Access";
 
     const submitKey = async () => {
       const candidate = keyInput.value.trim();
@@ -1490,7 +1489,7 @@ function openAdminModal() {
   const renderShell = (role, label) => {
     modalBody.innerHTML = "";
     const isOwner = role === "admin";
-    setModalHeader(isOwner ? "Admin Moderation (Owner)" : `Moderation (${label})`);
+    setModalHeader(isOwner ? "Admin" : `Moderator (${label})`);
 
     const tabs = document.createElement("div");
     tabs.className = "comm-tabs";
@@ -1826,7 +1825,7 @@ function openAdminModal() {
       form.append(lockToggle, reasonIn, bannerIn, saveBtn, actionRow, msg);
       viewWrap.appendChild(form);
     };
-const renderModKeysTab = () => {
+    const renderModKeysTab = () => {
       setActiveTab(modKeysTab);
       viewWrap.innerHTML = "";
 
@@ -1841,7 +1840,7 @@ const renderModKeysTab = () => {
       labelIn.maxLength = 32;
       labelIn.className = "comm-search";
       labelIn.style.flex = "1";
-      labelIn.placeholder = "Moderator label (e.g. Discord Mod 1)";
+      labelIn.placeholder = "Moderator Name";
 
       const lenIn = document.createElement("input");
       lenIn.type = "number";
@@ -1972,6 +1971,14 @@ const renderModKeysTab = () => {
       loadKeys();
     };
 
+    buildsTab.addEventListener("click", renderBuildsTab);
+    controlsTab.addEventListener("click", renderControlsTab);
+    modKeysTab.addEventListener("click", renderModKeysTab);
+
+    modalBody.append(tabs, viewWrap);
+    renderBuildsTab();
+  };
+
   modalEl.hidden = false;
   if (savedKey) {
     fetch("./api/admin?whoami=1", { headers: { "x-admin-key": savedKey } })
@@ -1989,7 +1996,6 @@ const renderModKeysTab = () => {
     renderLogin();
   }
 }
-
 
 function renderWikiRichText(raw) {
   let html = String(raw || "").replace(/<br\s*\/?>/gi, "\n");
