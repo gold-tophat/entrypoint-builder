@@ -101,7 +101,7 @@ Actually, there are two separate keybinds for the website and .rbxl.
 **A:** Yes, this is an intended feature of the Builder, if you exported a builder code on the Website and wished to import it into the .rbxl (and vice versa) you can.
 
 **Q: Does EntryPoint Builder have an official Discord/Community/Other Social Media?**  
-**A:** No. Moderating social media for me is a waste of time, but I do give permission for anyone out there to create community servers.
+**A:** Besides the Community Builds feature, no. Moderating social media for me is a waste of time, but I do give permission for anyone out there to create community servers.
 
 **Q: Why not just register your own website instead of using GitHub?**  
 **A:** No purpose, the only benefit is a custom domain which I couldn't care less about
